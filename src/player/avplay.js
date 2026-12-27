@@ -55,6 +55,17 @@ export function setAvplayPageTransparent(active, rect = FULL_SCREEN_RECT) {
   }
 }
 
+/** Samsung asks apps to hold off the screensaver while a video plays, and to allow it otherwise */
+function allowScreensaver(allowed) {
+  try {
+    const { appcommon } = window.webapis;
+    const { SCREEN_SAVER_ON, SCREEN_SAVER_OFF } = appcommon.AppCommonScreenSaverState;
+    appcommon.setScreenSaver(allowed ? SCREEN_SAVER_ON : SCREEN_SAVER_OFF);
+  } catch (_) {
+    /* not on this TV */
+  }
+}
+
 const PREPARE_TIMEOUT_MS = 18000;
 const SEEK_LOCK_MS = 5000;
 const SEEK_STICKY_MS = 10000;
@@ -482,6 +493,7 @@ export function createPlayerController({
     document.addEventListener('visibilitychange', onVisibility);
     try {
       await openStream(id, url, options);
+      allowScreensaver(false);
       diagnostics.log('playing');
     } catch (e) {
       if (id === session) diagnostics.log('open-failed', e);
@@ -617,6 +629,7 @@ export function createPlayerController({
 
   function play() {
     wantsPlay = true;
+    allowScreensaver(false);
     if (seeking) return;
     try {
       if (mode === 'avplay') window.webapis.avplay.play();
@@ -628,6 +641,7 @@ export function createPlayerController({
 
   function pause() {
     wantsPlay = false;
+    allowScreensaver(true);
     if (seeking) return;
     try {
       if (mode === 'avplay') window.webapis.avplay.pause();
@@ -669,7 +683,10 @@ export function createPlayerController({
       }
       videoEl = null;
     }
-    if (owned) setAvplayPageTransparent(false);
+    if (owned) {
+      setAvplayPageTransparent(false);
+      allowScreensaver(true);
+    }
     prepared = false;
   }
 
