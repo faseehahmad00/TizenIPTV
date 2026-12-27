@@ -213,7 +213,7 @@ export default function Player({
       currentRef.current = target;
       setCurrent(target);
       if (d > 0) setPct(Math.min(100, (target / d) * 100));
-      p.seekTo(target, { fromUser: true });
+      p.seekTo(target);
       bumpControls();
     },
     [item.live, bumpControls, setPct]

@@ -79,7 +79,12 @@ export function createPlayerController({
   let seekLockUntil = 0;
   let seekStickyUntil = 0;
   let seekTargetSec = 0;
-  let seekGeneration = 0;
+  /** Samsung allows no other call until an AVPlay seek has answered, so they run one at a time */
+  let seeking = false;
+  /** What the person asked for. AVPlay is brought in line once a seek has answered */
+  let wantsPlay = false;
+  /** True until the engine has confirmed the position a stream was opened at */
+  let resuming = false;
 
   function clearTimer() {
     if (timeTimer) {
@@ -98,13 +103,19 @@ export function createPlayerController({
   }
 
   function acceptEngineTime(sec) {
-    if (!Number.isFinite(sec) || sec < 0) return;
+    if (!prepared || !Number.isFinite(sec) || sec < 0) return;
+    if (seeking) {
+      // The engine still reports the place it is leaving
+      emitTime(true);
+      return;
+    }
     const now = Date.now();
 
     if (now < seekLockUntil || now < seekStickyUntil) {
       if (Math.abs(sec - seekTargetSec) <= 2.5) {
         seekLockUntil = 0;
         seekStickyUntil = 0;
+        resuming = false;
         lastKnownTime = sec;
         emitTime(true);
         return;
@@ -117,6 +128,14 @@ export function createPlayerController({
       // Sticky expired with no confirmation: accept engine (stream may have refused seek)
       seekLockUntil = 0;
       seekStickyUntil = 0;
+    }
+    if (resuming) {
+      // It was told where to start but plays from somewhere else: ask once more, now it plays
+      resuming = false;
+      if (Math.abs(sec - seekTargetSec) > 2.5) {
+        seekTo(seekTargetSec);
+        return;
+      }
     }
 
     // Ignore sudden zero spikes mid-playback
@@ -170,7 +189,7 @@ export function createPlayerController({
 
   function getCurrentTime() {
     const now = Date.now();
-    if (now < seekLockUntil || now < seekStickyUntil) return seekTargetSec;
+    if (seeking || now < seekLockUntil || now < seekStickyUntil) return seekTargetSec;
     return lastKnownTime;
   }
 
@@ -212,84 +231,92 @@ export function createPlayerController({
     lastKnownTime = target;
     seekLockUntil = Date.now() + SEEK_LOCK_MS;
     seekStickyUntil = Date.now() + SEEK_STICKY_MS;
-    seekGeneration += 1;
     emitTime(true);
-    return seekGeneration;
+  }
+
+  /** After a seek: plays on or stays paused, as the person last asked */
+  function applyPlayState() {
+    try {
+      const avplay = window.webapis.avplay;
+      const playing = avplay.getState() === 'PLAYING';
+      if (wantsPlay && !playing) avplay.play();
+      else if (!wantsPlay && playing) avplay.pause();
+    } catch (e) {
+      diagnostics.log('play-refused', e);
+    }
+  }
+
+  /** Moves AVPlay to seekTargetSec, then on to a newer target if one was set meanwhile */
+  function runAvplaySeek() {
+    const avplay = window.webapis.avplay;
+    const id = session;
+    const target = seekTargetSec;
+    const targetMs = Math.floor(target * 1000);
+    seeking = true;
+
+    const settle = () => {
+      clearTimeout(timer);
+      if (!ownsEngine(id)) return;
+      seeking = false;
+      if (seekTargetSec !== target) runAvplaySeek();
+      else applyPlayState();
+    };
+    const onAnswer = (moved) => {
+      if (ownsEngine(id) && seekTargetSec === target) {
+        // Short lock after success so late stale callbacks don't snap back
+        seekLockUntil = moved ? Date.now() + 800 : 0;
+        seekStickyUntil = moved ? Date.now() + 2500 : 0;
+      }
+      settle();
+    };
+    // No answer must not leave the video paused. A late one is still handled above.
+    const timer = setTimeout(settle, SEEK_LOCK_MS);
+
+    const onRefused = () => {
+      if (!ownsEngine(id)) return;
+      try {
+        if (avplay.getState() === 'READY') {
+          // Some streams refuse to seek before playback starts: try again once playing
+          clearTimeout(timer);
+          avplay.play();
+          runAvplaySeek();
+          return;
+        }
+        const delta = targetMs - (avplay.getCurrentTime() || 0);
+        if (Math.abs(delta) < 400) onAnswer(true);
+        else if (delta > 0) avplay.jumpForward(delta, () => onAnswer(true), () => onAnswer(false));
+        else avplay.jumpBackward(-delta, () => onAnswer(true), () => onAnswer(false));
+      } catch (_) {
+        onAnswer(false);
+      }
+    };
+
+    ensureSeekableState();
+    try {
+      // Pause → seek → play is more reliable on some Tizen 5 panels
+      if (avplay.getState() === 'PLAYING') avplay.pause();
+    } catch (_) {
+      /* ignore */
+    }
+    try {
+      avplay.seekTo(targetMs, () => onAnswer(true), onRefused);
+    } catch (_) {
+      onRefused();
+    }
   }
 
   /**
    * Absolute seek. Locks UI time until engine confirms (±2.5s) or sticky timeout.
    */
-  function seekTo(seconds, { fromUser = true } = {}) {
+  function seekTo(seconds) {
     if (isLive) return;
     const dur = lastKnownDuration || readDuration();
     let target = Math.max(0, Number(seconds) || 0);
     if (dur > 0) target = Math.min(target, Math.max(0, dur - 1));
-
-    const gen = fromUser ? armSeekLock(target) : ((seekTargetSec = target), (lastKnownTime = target), seekGeneration);
-    const targetMs = Math.floor(target * 1000);
+    armSeekLock(target);
 
     if (mode === 'avplay') {
-      ensureSeekableState();
-      const avplay = window.webapis.avplay;
-
-      const onOk = () => {
-        if (gen !== seekGeneration) return;
-        lastKnownTime = target;
-        seekTargetSec = target;
-        // Short lock after success so late stale callbacks don't snap back
-        seekLockUntil = Date.now() + 800;
-        seekStickyUntil = Date.now() + 2500;
-        emitTime(true);
-      };
-
-      const onFail = () => {
-        if (gen !== seekGeneration) return;
-        try {
-          const curMs = avplay.getCurrentTime() || 0;
-          const delta = targetMs - curMs;
-          if (Math.abs(delta) < 400) {
-            onOk();
-            return;
-          }
-          if (delta >= 0) {
-            avplay.jumpForward(Math.abs(delta), onOk, () => {
-              seekLockUntil = 0;
-              seekStickyUntil = 0;
-            });
-          } else {
-            avplay.jumpBackward(Math.abs(delta), onOk, () => {
-              seekLockUntil = 0;
-              seekStickyUntil = 0;
-            });
-          }
-        } catch (_) {
-          seekLockUntil = 0;
-          seekStickyUntil = 0;
-        }
-      };
-
-      try {
-        // Pause → seek → play is more reliable on some Tizen 5 panels
-        try {
-          if (avplay.getState() === 'PLAYING') avplay.pause();
-        } catch (_) {
-          /* ignore */
-        }
-        avplay.seekTo(targetMs, onOk, onFail);
-        try {
-          avplay.play();
-        } catch (_) {
-          /* ignore */
-        }
-      } catch (_) {
-        onFail();
-        try {
-          avplay.play();
-        } catch (__) {
-          /* ignore */
-        }
-      }
+      if (!seeking) runAvplaySeek();
       return;
     }
 
@@ -307,7 +334,7 @@ export function createPlayerController({
 
   function seekBy(deltaSeconds) {
     if (isLive) return;
-    seekTo(getCurrentTime() + deltaSeconds, { fromUser: true });
+    seekTo(getCurrentTime() + deltaSeconds);
   }
 
   function closeAvplayQuiet() {
@@ -412,6 +439,8 @@ export function createPlayerController({
   async function openStream(id, url, { live = false, startAt = 0 }) {
     prepared = false;
     isLive = !!live;
+    seeking = false;
+    resuming = !live && startAt > 5;
     seekLockUntil = 0;
     seekStickyUntil = 0;
     lastKnownTime = !live && startAt > 0 ? startAt : 0;
@@ -463,24 +492,14 @@ export function createPlayerController({
       diagnostics.log('prepared');
       applyDisplay();
 
-      if (!live && startAt > 5) {
-        try {
-          avplay.seekTo(
-            Math.floor(startAt * 1000),
-            () => {},
-            // Some streams refuse to seek before playback starts: try again once playing
-            () => {
-              if (prepared && ownsEngine(id)) seekTo(startAt);
-            }
-          );
-          lastKnownTime = startAt;
-          seekTargetSec = startAt;
-        } catch (_) {
-          /* ignore */
-        }
+      wantsPlay = true;
+      if (resuming) seekTo(startAt);
+      try {
+        avplay.play();
+      } catch (e) {
+        // Refused while the seek runs: it starts to play once that has answered
+        if (!seeking) throw e;
       }
-
-      avplay.play();
       startTimer();
       return;
     }
@@ -537,15 +556,14 @@ export function createPlayerController({
     videoEl.src = url;
     videoEl.load();
     await videoEl.play();
-    if (!live && startAt > 5) {
-      videoEl.currentTime = startAt;
-      lastKnownTime = startAt;
-    }
+    if (resuming) seekTo(startAt);
     prepared = true;
     startTimer();
   }
 
   function play() {
+    wantsPlay = true;
+    if (seeking) return;
     try {
       if (mode === 'avplay') window.webapis.avplay.play();
       else if (videoEl) videoEl.play();
@@ -555,6 +573,8 @@ export function createPlayerController({
   }
 
   function pause() {
+    wantsPlay = false;
+    if (seeking) return;
     try {
       if (mode === 'avplay') window.webapis.avplay.pause();
       else if (videoEl) videoEl.pause();
@@ -564,18 +584,8 @@ export function createPlayerController({
   }
 
   function togglePlay() {
-    try {
-      if (mode === 'avplay') {
-        const state = window.webapis.avplay.getState();
-        if (state === 'PLAYING') pause();
-        else play();
-      } else if (videoEl) {
-        if (videoEl.paused) play();
-        else pause();
-      }
-    } catch (_) {
-      /* ignore */
-    }
+    if (isPlaying()) pause();
+    else play();
   }
 
   function close() {
@@ -584,6 +594,8 @@ export function createPlayerController({
     session = 0;
     clearTimer();
     if (cancelPrepare) cancelPrepare(new Error('Closed'));
+    seeking = false;
+    wantsPlay = false;
     seekLockUntil = 0;
     seekStickyUntil = 0;
     try {
@@ -607,6 +619,7 @@ export function createPlayerController({
   }
 
   function isPlaying() {
+    if (seeking) return wantsPlay;
     try {
       if (mode === 'avplay') return window.webapis.avplay.getState() === 'PLAYING';
       return !!(videoEl && !videoEl.paused);
