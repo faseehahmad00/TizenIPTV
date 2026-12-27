@@ -33,6 +33,8 @@ export function CatalogProvider({ client, children, enabled }) {
     movies: false,
     series: false,
   });
+  /** Why the last load of a section failed, '' after it worked */
+  const [sectionErrors, setSectionErrors] = useState({ live: '', movies: '', series: '' });
   const stateRef = useRef({ live, movies, series });
   stateRef.current = { live, movies, series };
 
@@ -91,6 +93,10 @@ export function CatalogProvider({ client, children, enabled }) {
             lastRefresh: Date.now(),
           });
         }
+        setSectionErrors((s) => ({ ...s, [section]: '' }));
+      } catch (e) {
+        setSectionErrors((s) => ({ ...s, [section]: e.message || 'unknown error' }));
+        throw e;
       } finally {
         setSectionRefreshing((s) => ({ ...s, [section]: false }));
       }
@@ -210,6 +216,7 @@ export function CatalogProvider({ client, children, enabled }) {
       prefetchError,
       ready,
       sectionRefreshing,
+      sectionErrors,
       refreshAll,
       refreshSection,
       ensureFresh,
@@ -223,6 +230,7 @@ export function CatalogProvider({ client, children, enabled }) {
       prefetchError,
       ready,
       sectionRefreshing,
+      sectionErrors,
       refreshAll,
       refreshSection,
       ensureFresh,
@@ -239,6 +247,12 @@ export function useCatalog() {
     throw new Error('useCatalog must be used within CatalogProvider');
   }
   return ctx;
+}
+
+/** What a page shows instead of an empty list: the reason, if the whole section is missing */
+export function emptyMessage(catalog, section, names) {
+  const problem = !catalog[section].allStreams.length && catalog.sectionErrors[section];
+  return problem ? `Could not load ${names}: ${problem}. Choose Refresh to try again.` : `No ${names}`;
 }
 
 export function formatRefreshTime(ts) {

@@ -5,7 +5,7 @@ import Loader from '../components/Loader';
 import { toast } from '../components/Toast';
 import { isFavorite } from '../storage/favorites';
 import { ensureFocus } from '../navigation/focus';
-import { useCatalog, formatRefreshTime } from '../catalog/CatalogContext';
+import { useCatalog, emptyMessage, formatRefreshTime } from '../catalog/CatalogContext';
 import { IconButton } from '../components/Icons';
 import ScreenHeader from '../components/ScreenHeader';
 
@@ -154,7 +154,9 @@ export default function Live({ client, onBack, onPlay }) {
             </div>
           )}
           {error ? <div className="error-state">{error}</div> : null}
-          {!loading && !error && !visible.length ? <div className="empty">No channels</div> : null}
+          {!loading && !refreshing && !error && !visible.length ? (
+            <div className="empty">{emptyMessage(catalog, 'live', 'channels')}</div>
+          ) : null}
 
           {!loading ? (
             <div className="grid grid-channels" ref={gridRef}>
