@@ -14,6 +14,8 @@ import { Icon } from './Icons';
 import './Player.css';
 
 const RETRY_DELAYS_MS = [10000, 20000, 3000];
+/** A stream open this long was working, even if the TV reported no time for it */
+const STABLE_MS = 60 * 1000;
 /** Save often — 2 min alone is too sparse if pause hooks miss */
 const CHECKPOINT_INTERVAL_MS = 30 * 1000;
 
@@ -90,7 +92,7 @@ export default function Player({
       try {
         if (p) {
           const pt = p.getCurrentTime();
-          if (Number.isFinite(pt) && pt > 0) t = pt;
+          if (progressedRef.current && Number.isFinite(pt) && pt > 0) t = pt;
         }
       } catch (_) {
         /* keep UI time */
@@ -148,6 +150,9 @@ export default function Player({
   const persistProgressRef = useRef(persistProgress);
   persistProgressRef.current = persistProgress;
   const openedAtRef = useRef(0);
+  /** True once the current stream has really played: its format works and its clock can be saved */
+  const progressedRef = useRef(false);
+  const switchChannelRef = useRef(null);
 
   const playlist = item.playlist || null;
   const playlistIndex = typeof item.playlistIndex === 'number' ? item.playlistIndex : -1;
@@ -171,13 +176,14 @@ export default function Player({
   }, []);
 
   const toggleDiagnostics = useCallback(() => {
-    const next = !readDiagnosticsFlag();
-    try {
-      localStorage.setItem(DIAGNOSTICS_KEY, next ? '1' : '0');
-    } catch (_) {
-      /* ignore */
-    }
-    setDiagnosticsOn(next);
+    setDiagnosticsOn((on) => {
+      try {
+        localStorage.setItem(DIAGNOSTICS_KEY, on ? '0' : '1');
+      } catch (_) {
+        /* lasts until the player closes */
+      }
+      return !on;
+    });
   }, []);
 
   const syncPaused = useCallback(() => {
@@ -247,9 +253,10 @@ export default function Player({
   useEffect(() => {
     let cancelled = false;
     let retrying = false;
-    /** True once the current stream has really played, so its format is known to work */
-    let progressed = false;
-    let openedAtSec = 0;
+    let retriesUsed = 0;
+    progressedRef.current = false;
+    let playedSec = 0;
+    let lastSec = 0;
     resumeAtRef.current = startPosition || 0;
     currentRef.current = startPosition || 0;
     urlIndexRef.current = 0;
@@ -293,7 +300,7 @@ export default function Player({
       onError: async (err) => {
         if (cancelled || retrying) return;
         const next = urlIndexRef.current + 1;
-        if (!item.live && !progressed && next < urlList.length) {
+        if (!item.live && !progressedRef.current && next < urlList.length) {
           // It opened but this TV cannot play it: go straight to the next format
           try {
             await openFailFast(resumeAtRef.current, next);
@@ -341,7 +348,12 @@ export default function Player({
         if (!cancelled) setDiagnostics(next);
       },
       onTimeUpdate: (t, d) => {
-        if (t > openedAtSec + 2) progressed = true;
+        if (t > lastSec && t - lastSec < 2) playedSec += t - lastSec;
+        lastSec = t;
+        if (playedSec > 2) {
+          progressedRef.current = true;
+          retriesUsed = 0;
+        }
         if (draggingRef.current) return;
         if (d > 0) {
           durationRef.current = d;
@@ -350,7 +362,8 @@ export default function Player({
         }
         currentRef.current = t;
         setCurrent(t);
-        resumeAtRef.current = t;
+        // A stream that fails right away must not replace the saved place
+        if (progressedRef.current) resumeAtRef.current = t;
         if (d > 0) setPct(Math.min(100, (t / d) * 100));
       },
     });
@@ -363,12 +376,14 @@ export default function Player({
     }, CHECKPOINT_INTERVAL_MS);
 
     async function tryOpen(url, startAt) {
-      progressed = false;
-      openedAtSec = item.live ? 0 : startAt || 0;
+      progressedRef.current = false;
+      playedSec = 0;
+      lastSec = item.live ? 0 : startAt || 0;
       await controller.open(url, { live: !!item.live, startAt: item.live ? 0 : startAt });
     }
 
     function onOpened() {
+      openedAtRef.current = Date.now();
       setRetryLabel('');
       setBuffering(false);
       setPaused(false);
@@ -404,7 +419,7 @@ export default function Player({
       if (retrying || cancelled) return;
       retrying = true;
       const startAt = item.live ? 0 : resumeAtRef.current || 0;
-      const keepFormat = !item.live && progressed;
+      const keepFormat = !item.live && progressedRef.current;
       let lastError = reason;
       try {
         controller.close();
@@ -412,8 +427,12 @@ export default function Player({
         /* ignore */
       }
 
-      for (let attempt = 1; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+      // Streams that open but never play share one set of retries, so this always ends
+      if (Date.now() - openedAtRef.current > STABLE_MS) retriesUsed = 0;
+
+      for (let attempt = retriesUsed + 1; attempt <= RETRY_DELAYS_MS.length; attempt++) {
         if (cancelled) return;
+        retriesUsed = attempt;
         const delay = RETRY_DELAYS_MS[attempt - 1];
         setRetryLabel(`Failed — retry ${attempt}/3 in ${Math.round(delay / 1000)}s…`);
         setBuffering(true);
@@ -435,6 +454,7 @@ export default function Player({
                 opened = true;
                 break;
               } catch (e) {
+                if (cancelled) return;
                 err = e;
                 try {
                   controller.close();
@@ -452,6 +472,7 @@ export default function Player({
           onOpened();
           return;
         } catch (e) {
+          if (cancelled) return;
           lastError = e?.message || String(e);
           try {
             controller.close();
@@ -536,7 +557,7 @@ export default function Player({
         if (code === KEY.YELLOW) {
           toggleDiagnostics();
         } else if (code === KEY.CH_UP || code === KEY.CH_DOWN) {
-          if (item.live) switchChannel(code === KEY.CH_UP ? 1 : -1);
+          if (item.live) switchChannelRef.current(code === KEY.CH_UP ? 1 : -1);
         } else if (code === KEY.PLAY) {
           controller.play();
           setPaused(false);
@@ -572,6 +593,9 @@ export default function Player({
       }
       if (hideTimer.current) clearTimeout(hideTimer.current);
       if (scrubCommitTimer.current) clearTimeout(scrubCommitTimer.current);
+      scrubCommitTimer.current = null;
+      draggingRef.current = false;
+      setDragging(false);
       unbind();
       try {
         controller.close();
@@ -630,6 +654,8 @@ export default function Player({
     if (next < 0 || next >= channelList.length) return;
     onSwitchChannel(channelList[next], next, channelList);
   }
+
+  switchChannelRef.current = switchChannel;
 
   const displayCurrent = dragging
     ? duration > 0

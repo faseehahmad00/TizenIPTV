@@ -48,6 +48,7 @@ export default function Settings({
               type="button"
               className="btn focusable"
               data-focusable="true"
+              data-focus-key="settings-playback-test"
               onClick={onPlaybackTest}
             >
               Open playback test

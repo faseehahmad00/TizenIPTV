@@ -89,7 +89,7 @@ The script expects the extension's tools in `~/.tizen-extension-platform`.
 | Left / Right on the seek bar | Seek |
 | Play, Pause, Stop, Rewind, Fast forward | Control playback |
 | Channel up / down | Next or previous channel while watching Live TV |
-| Red, Green, Yellow, Blue | Open Live TV, Movies, Series or Search |
+| Red, Green, Yellow, Blue | Open Live TV, Movies, Series or Search; Back then goes Home |
 | Yellow in the player | Show or hide playback details |
 | Back | Previous screen; asks before closing the app from Home |
 

@@ -165,7 +165,7 @@ export default function Series({ onBack, onOpenSeries }) {
                   image={s.cover}
                   onClick={() => onOpenSeries(s)}
                   onFocus={() => {
-                    if (i >= visible.length - 6) loadMore();
+                    if (i >= visible.length - 14) loadMore();
                   }}
                 />
               ))}

@@ -71,7 +71,8 @@ export default function PlaybackTest({ client, onBack }) {
       // The video shows through a window in the page, next to the log
       displayRect: () => {
         const r = videoRef.current.getBoundingClientRect();
-        const scale = 1920 / window.innerWidth;
+        // AVPlay always counts in 1920x1080; an HTML5 video uses page pixels
+        const scale = controller.hasAvplay() ? 1920 / window.innerWidth : 1;
         return {
           left: Math.round(r.left * scale),
           top: Math.round(r.top * scale),
@@ -137,7 +138,9 @@ export default function PlaybackTest({ client, onBack }) {
     setStatus('Stopped');
   }
 
-  const { entries, context } = diagnostics;
+  const { context } = diagnostics;
+  // Newest first, so the latest event is never cut off
+  const entries = diagnostics.entries.slice().reverse();
 
   return (
     <div className="screen playback-test">

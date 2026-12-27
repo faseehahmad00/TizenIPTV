@@ -181,7 +181,11 @@ function AuthedApp({
         const target = COLOR_KEY_SCREENS[code];
         // Not while loading, and never throw away a half-typed login
         if (!target || loadingCatalog || screenRef.current === 'editLogin') return;
-        if (screenRef.current !== target) navigateTo(target);
+        if (screenRef.current === target) return;
+        navigateTo(target);
+        // These jump between main pages, so Back goes Home. Keeping every page visited
+        // would also mean pressing Back once for each color key ever pressed.
+        historyRef.current.length = 1;
       },
     });
   }, [playerItem, exitConfirm, loadingCatalog, goBack, navigateTo]);

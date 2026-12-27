@@ -167,7 +167,7 @@ export default function Live({ client, onBack, onPlay }) {
                   image={s.stream_icon}
                   onClick={() => playChannel(s)}
                   onFocus={() => {
-                    if (i >= visible.length - 6) loadMore();
+                    if (i >= visible.length - 14) loadMore();
                   }}
                 />
               ))}

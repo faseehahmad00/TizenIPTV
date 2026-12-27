@@ -167,7 +167,7 @@ export default function Movies({ onBack, onOpenMovie }) {
                   image={s.stream_icon || s.cover}
                   onClick={() => onOpenMovie(s)}
                   onFocus={() => {
-                    if (i >= visible.length - 6) loadMore();
+                    if (i >= visible.length - 14) loadMore();
                   }}
                 />
               ))}

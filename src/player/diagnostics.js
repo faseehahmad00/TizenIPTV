@@ -16,7 +16,7 @@ export function sanitizePlaybackUrl(url) {
 /** Error text from the TV can contain the full stream address */
 export function sanitizeText(value) {
   const text = value && value.message ? value.message : value;
-  return String(text == null ? '' : text).replace(/[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi, sanitizePlaybackUrl);
+  return String(text == null ? '' : text).replace(/[a-z][a-z0-9+.-]*:\/\/.*/gi, sanitizePlaybackUrl);
 }
 
 export function detectUrlKind(url) {

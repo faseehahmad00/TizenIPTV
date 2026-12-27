@@ -65,6 +65,9 @@ const HOLD_STEP_MS = 120;
 let pressedKey = 0;
 let holding = false;
 let lastArrowEventAt = 0;
+/** Media, color and channel keys: a repeat the TV does not mark follows the last event within this time */
+const HELD_KEY_MS = 600;
+let lastOtherKeyAt = 0;
 /** Some TVs report one Back press as both keydown and tizenhwkey */
 const BACK_DEDUPE_MS = 250;
 let lastBackAt = 0;
@@ -198,6 +201,8 @@ function moveFocusInPosterGrid(dir, current) {
   } else if (dir === 'down') {
     nextIdx = idx + cols;
     if (nextIdx >= items.length) {
+      // The next cards are on their way: wait, so a held Down keeps its column
+      if (grid.querySelector('.grid-lazy-loader .loader-wrap')) return current;
       // last partial row — clamp to last item if moving down from above
       if (idx < items.length - 1 && Math.floor(idx / cols) < Math.floor((items.length - 1) / cols)) {
         nextIdx = items.length - 1;
@@ -337,7 +342,8 @@ function acceptArrow(code, repeat) {
     return false;
   }
   holding = isRepeat;
-  lastNavAt = now;
+  // While held, count from when the step was due, so a slow repeat rate does not slow the pace
+  lastNavAt = wasHolding ? Math.max(lastNavAt + HOLD_STEP_MS, now - HOLD_STEP_MS / 2) : now;
   lastNavKey = code;
   return true;
 }
@@ -404,7 +410,11 @@ function onDocumentKeyDown(e) {
     code === KEY.CH_UP ||
     code === KEY.CH_DOWN
   ) {
-    if (cfg.onMedia) cfg.onMedia(code, e);
+    const now = Date.now();
+    const held = code >= KEY.RED && pressedKey === code && now - lastOtherKeyAt < HELD_KEY_MS;
+    pressedKey = code;
+    lastOtherKeyAt = now;
+    if (!held && cfg.onMedia) cfg.onMedia(code, e);
   }
 }
 
