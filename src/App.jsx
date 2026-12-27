@@ -41,8 +41,9 @@ function newPage(name, item) {
 
 /** The open pages, after noting what is highlighted on the one on screen */
 function withFocus(pages) {
+  // Nothing is highlighted yet when keys follow each other quickly: keep the earlier note
   const focus = captureFocus();
-  return pages.map((p, i) => (i === pages.length - 1 ? { ...p, focus } : p));
+  return pages.map((p, i) => (focus && i === pages.length - 1 ? { ...p, focus } : p));
 }
 
 const COLOR_KEY_SCREENS = {
@@ -154,7 +155,7 @@ function AuthedApp({
     }
 
     // Home: ask before leaving the app
-    exitFocusRef.current = captureFocus();
+    exitFocusRef.current = withFocus(pagesRef.current)[0].focus;
     setExitConfirm(true);
   }, [closeExitConfirm, showPages]);
 
