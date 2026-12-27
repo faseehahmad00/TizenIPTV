@@ -488,6 +488,8 @@ export default function App() {
   /** Saved login that did not sign in at startup: shown in the form to correct or retry */
   const [failedLogin, setFailedLogin] = useState(null);
   const [loginExitConfirm, setLoginExitConfirm] = useState(false);
+  /** What was highlighted before the exit dialog opened */
+  const loginExitFocusRef = useRef(null);
 
   // Renaming the playlist must not reload the catalog, so depend on the login only
   const { server, username, password } = session || {};
@@ -534,24 +536,30 @@ export default function App() {
     if (session) setLoginExitConfirm(false);
   }, [session]);
 
+  const requestLoginExit = useCallback(() => {
+    loginExitFocusRef.current = captureFocus();
+    setLoginExitConfirm(true);
+  }, []);
+  /** From the form back to the "Can't reach your server" page */
+  const closeLoginForm = useCallback(() => setFailedLogin(null), []);
+
   // The login form and the signed-in app handle Back themselves
-  const starting = booting || !!connectError;
+  const unreachable = !!connectError && !failedLogin;
+  const starting = booting || unreachable;
   useEffect(() => {
     if (!starting || loginExitConfirm) return undefined;
-    return bindRemoteKeys({ onBack: () => setLoginExitConfirm(true) });
-  }, [starting, loginExitConfirm]);
+    return bindRemoteKeys({ onBack: requestLoginExit });
+  }, [starting, loginExitConfirm, requestLoginExit]);
 
   useEffect(() => {
     registerRemoteKeys();
   }, []);
 
-  const requestLoginExit = useCallback(() => setLoginExitConfirm(true), []);
-
   const exitDialog = loginExitConfirm ? (
     <ExitConfirm
       onCancel={() => {
         setLoginExitConfirm(false);
-        setTimeout(() => focusDefault(), 40);
+        setTimeout(() => restoreFocus(loginExitFocusRef.current), 40);
       }}
       onConfirm={exitApp}
     />
@@ -567,16 +575,13 @@ export default function App() {
     );
   }
 
-  if (connectError) {
+  if (unreachable) {
     return (
       <>
         <ConnectionError
           detail={connectError}
           onRetry={connect}
-          onEditLogin={() => {
-            setFailedLogin(getSession());
-            setConnectError('');
-          }}
+          onEditLogin={() => setFailedLogin(getSession())}
         />
         <ToastHost />
         {exitDialog}
@@ -591,9 +596,10 @@ export default function App() {
           initial={failedLogin}
           onSuccess={(s) => {
             setFailedLogin(null);
+            setConnectError('');
             setSession(s);
           }}
-          onBack={requestLoginExit}
+          onBack={connectError ? closeLoginForm : requestLoginExit}
         />
         <ToastHost />
         {exitDialog}
@@ -601,9 +607,9 @@ export default function App() {
     );
   }
 
+  // ToastHost is second here as well, so "Logged in" and "Logged out" survive the page change
   return (
     <>
-      <ToastHost />
       {/* A changed login starts over with an empty catalog, so no old channels remain */}
       <CatalogProvider key={JSON.stringify([server, username, password])} client={client} enabled>
         <AuthedApp
@@ -617,6 +623,7 @@ export default function App() {
           }}
         />
       </CatalogProvider>
+      <ToastHost />
     </>
   );
 }
