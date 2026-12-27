@@ -139,6 +139,7 @@ function scoreCandidate(current, candidate, dir) {
   let primary = Infinity;
   let secondary = 0;
   let inDirection = false;
+  // Up and down also compare the top edges: a taller item in the same row is not below
 
   if (dir === 'left') {
     inDirection = bcx < acx - 4;
@@ -149,12 +150,12 @@ function scoreCandidate(current, candidate, dir) {
     primary = bcx - acx;
     secondary = Math.abs(acy - bcy) - overlapAxis(a.top, a.bottom, b.top, b.bottom) * 0.5;
   } else if (dir === 'up') {
-    inDirection = bcy < acy - 4;
+    inDirection = bcy < acy - 4 && b.top < a.top - 4;
     primary = acy - bcy;
     const ox = overlapAxis(a.left, a.right, b.left, b.right);
     secondary = Math.abs(acx - bcx) - ox * 1.2;
   } else if (dir === 'down') {
-    inDirection = bcy > acy + 4;
+    inDirection = bcy > acy + 4 && b.top > a.top + 4;
     primary = bcy - acy;
     const ox = overlapAxis(a.left, a.right, b.left, b.right);
     secondary = Math.abs(acx - bcx) - ox * 1.2;
@@ -247,10 +248,12 @@ export function moveFocus(dir, root = activeRoot()) {
     if (gridResult !== undefined) return gridResult;
   }
 
+  // Left and right do not climb from the page into its header: that is what up is for
+  const skipHeader = (dir === 'left' || dir === 'right') && !current.closest('header');
   let best = null;
   let bestScore = Infinity;
   for (const el of items) {
-    if (el === current) continue;
+    if (el === current || (skipHeader && el.closest('header'))) continue;
     const s = scoreCandidate(current, el, dir);
     if (s < bestScore) {
       bestScore = s;

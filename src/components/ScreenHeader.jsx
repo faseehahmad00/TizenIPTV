@@ -5,7 +5,7 @@ import { IconButton } from './Icons';
  */
 export default function ScreenHeader({ title, subtitle, onBack, actions = null }) {
   return (
-    <header className="screen-header">
+    <header className="screen-header" data-focus-row>
       <div className="screen-header-left">
         {onBack ? (
           <IconButton

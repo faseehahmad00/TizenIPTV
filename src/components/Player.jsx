@@ -776,7 +776,7 @@ export default function Player({
                 />
               </div>
 
-              <div className="player-transport">
+              <div className="player-transport" data-focus-row>
                 <button
                   type="button"
                   className="player-chip focusable"
@@ -835,7 +835,7 @@ export default function Player({
               </div>
             </>
           ) : (
-            <div className="player-transport player-live-transport">
+            <div className="player-transport player-live-transport" data-focus-row>
               <span className="badge">LIVE</span>
               <button
                 type="button"
