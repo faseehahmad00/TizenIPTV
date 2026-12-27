@@ -8,6 +8,19 @@ import ScreenHeader from '../components/ScreenHeader';
 import { Poster } from '../components/PosterCard';
 import './Detail.css';
 
+/** Some servers send the seasons as a list: use the numbers of the episodes, not the place in it */
+function bySeason(episodes) {
+  if (!Array.isArray(episodes)) return episodes || {};
+  const seasons = {};
+  episodes.forEach((list, i) => {
+    [].concat(list || []).forEach((ep) => {
+      const season = ep.season == null ? i + 1 : ep.season;
+      seasons[season] = [...(seasons[season] || []), ep];
+    });
+  });
+  return seasons;
+}
+
 function buildPlaylist(episodes, seasonKey, series, client) {
   return episodes.map((ep) => {
     const ext = ep.container_extension || 'mp4';
@@ -58,10 +71,9 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
       try {
         const data = await client.getSeriesInfo(series.series_id);
         if (cancelled) return;
-        setInfo(data);
-        const seasons = Object.keys(data?.episodes || {}).sort(
-          (a, b) => Number(a) - Number(b)
-        );
+        const grouped = bySeason(data?.episodes);
+        setInfo({ ...data, episodes: grouped });
+        const seasons = Object.keys(grouped).sort((a, b) => Number(a) - Number(b));
         const cont = findContinue();
         const preferred =
           cont?.season != null && seasons.includes(String(cont.season))
@@ -125,10 +137,11 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
   function continuePlaying() {
     const cont = continueCp;
     if (!cont || !info?.episodes) return;
-    const season = String(cont.season);
-    const eps = info.episodes[season] || [];
-    const list = buildPlaylist(eps, season, series, client);
-    const index = list.findIndex((p) => String(p.id) === String(cont.id));
+    // Found by its id, because the server may have moved it to another season since
+    const isSaved = (ep) => String(ep.id) === String(cont.id);
+    const season = seasonKeys.find((k) => info.episodes[k].some(isSaved));
+    const list = season ? buildPlaylist(info.episodes[season], season, series, client) : [];
+    const index = list.findIndex(isSaved);
     if (index < 0) {
       toast('Could not find saved episode', 'error');
       return;
