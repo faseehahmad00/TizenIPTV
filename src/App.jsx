@@ -15,6 +15,7 @@ import Search from './screens/Search';
 import Favorites from './screens/Favorites';
 import Settings from './screens/Settings';
 import Themes from './screens/Themes';
+import PlaybackTest from './screens/PlaybackTest';
 import ContinueWatching from './screens/ContinueWatching';
 import { authenticate, createXtreamClient } from './api/xtream';
 import { getSession } from './storage/session';
@@ -23,6 +24,8 @@ import {
   captureFocus,
   focusDefault,
   focusSelector,
+  KEY,
+  registerRemoteKeys,
   restoreFocus,
 } from './navigation/focus';
 import { CatalogProvider, useCatalog } from './catalog/CatalogContext';
@@ -36,6 +39,25 @@ function snapshotNav(screen, movieItem, seriesItem, detailReturn) {
     detailReturn,
     focus: captureFocus(),
   };
+}
+
+const COLOR_KEY_SCREENS = {
+  [KEY.RED]: 'live',
+  [KEY.GREEN]: 'movies',
+  [KEY.YELLOW]: 'series',
+  [KEY.BLUE]: 'search',
+};
+
+const SECTION_LABELS = { live: 'Live TV', movies: 'Movies', series: 'Series' };
+
+/** Names what is still loading: "Loading Movies & Series…" */
+function catalogLoadingMessage(sectionRefreshing) {
+  const names = Object.keys(SECTION_LABELS)
+    .filter((section) => sectionRefreshing[section])
+    .map((section) => SECTION_LABELS[section]);
+  if (!names.length) return 'Updating Live TV, Movies & Series…';
+  const last = names.pop();
+  return `Loading ${names.length ? `${names.join(', ')} & ` : ''}${last}…`;
 }
 
 function exitApp() {
@@ -149,12 +171,20 @@ function AuthedApp({
     setExitConfirm(true);
   }, [applySnapshot, closeExitConfirm]);
 
+  const loadingCatalog = !catalog.ready || catalog.prefetching;
+
   useEffect(() => {
     if (playerItem || exitConfirm) return undefined;
     return bindRemoteKeys({
       onBack: () => goBack(),
+      onMedia: (code) => {
+        const target = COLOR_KEY_SCREENS[code];
+        // Not while loading, and never throw away a half-typed login
+        if (!target || loadingCatalog || screenRef.current === 'editLogin') return;
+        if (screenRef.current !== target) navigateTo(target);
+      },
     });
-  }, [playerItem, exitConfirm, goBack]);
+  }, [playerItem, exitConfirm, loadingCatalog, goBack, navigateTo]);
 
   const startPlayback = useCallback((item) => {
     try {
@@ -212,13 +242,18 @@ function AuthedApp({
     [startPlayback]
   );
 
-  const loadingCatalog = !catalog.ready || catalog.prefetching;
   // First page after the catalog has loaded
   useEffect(() => {
     if (loadingCatalog) return undefined;
     const t = setTimeout(() => focusDefault(), 40);
     return () => clearTimeout(t);
   }, [loadingCatalog]);
+
+  useEffect(() => {
+    if (!loadingCatalog && catalog.prefetchError) {
+      toast(`Could not load ${catalog.prefetchError}`, 'error');
+    }
+  }, [loadingCatalog, catalog.prefetchError]);
 
   const exitDialog = exitConfirm ? (
     <ExitConfirm onCancel={closeExitConfirm} onConfirm={exitApp} />
@@ -232,7 +267,7 @@ function AuthedApp({
           message={
             catalog.prefetchError
               ? `Catalog warning: ${catalog.prefetchError}`
-              : 'Updating Live TV, Movies & Series…'
+              : catalogLoadingMessage(catalog.sectionRefreshing)
           }
         />
         {catalog.prefetchError ? (
@@ -402,11 +437,14 @@ function AuthedApp({
           onBack={goBack}
           onOpenThemes={() => navigateTo('themes')}
           onEditLogin={() => navigateTo('editLogin')}
+          onPlaybackTest={() => navigateTo('playbackTest')}
           onLogout={onLogout}
         />
       ) : null}
 
       {screen === 'themes' ? <Themes onBack={goBack} /> : null}
+
+      {screen === 'playbackTest' ? <PlaybackTest client={client} onBack={goBack} /> : null}
 
       {screen === 'editLogin' ? (
         <Login
@@ -504,18 +542,7 @@ export default function App() {
   }, [starting, loginExitConfirm]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.tizen) {
-      try {
-        window.tizen.tvinputdevice.registerKey('MediaPlayPause');
-        window.tizen.tvinputdevice.registerKey('MediaPlay');
-        window.tizen.tvinputdevice.registerKey('MediaPause');
-        window.tizen.tvinputdevice.registerKey('MediaStop');
-        window.tizen.tvinputdevice.registerKey('MediaFastForward');
-        window.tizen.tvinputdevice.registerKey('MediaRewind');
-      } catch (_) {
-        /* optional */
-      }
-    }
+    registerRemoteKeys();
   }, []);
 
   const requestLoginExit = useCallback(() => setLoginExitConfirm(true), []);

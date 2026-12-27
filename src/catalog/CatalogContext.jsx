@@ -107,16 +107,29 @@ export function CatalogProvider({ client, children, enabled }) {
     [refreshSection]
   );
 
+  /** Loads all three together; one failing does not hide the others. Throws naming what failed. */
+  const refreshAllSections = useCallback(async () => {
+    const errors = [];
+    await Promise.all(
+      [
+        ['live', 'Live TV'],
+        ['movies', 'Movies'],
+        ['series', 'Series'],
+      ].map(([section, label]) =>
+        refreshSection(section).catch((e) => {
+          errors.push(`${label}: ${e.message || 'failed'}`);
+        })
+      )
+    );
+    if (errors.length) throw new Error(errors.join(' · '));
+  }, [refreshSection]);
+
   const refreshAll = useCallback(async () => {
     if (!client) return;
     setPrefetching(true);
     setPrefetchError('');
     try {
-      await Promise.all([
-        refreshSection('live'),
-        refreshSection('movies'),
-        refreshSection('series'),
-      ]);
+      await refreshAllSections();
       setReady(true);
     } catch (e) {
       setPrefetchError(e.message || 'Failed to refresh catalog');
@@ -124,7 +137,7 @@ export function CatalogProvider({ client, children, enabled }) {
     } finally {
       setPrefetching(false);
     }
-  }, [client, refreshSection]);
+  }, [client, refreshAllSections]);
 
   useEffect(() => {
     if (!enabled || !client) {
@@ -136,11 +149,7 @@ export function CatalogProvider({ client, children, enabled }) {
       setPrefetching(true);
       setPrefetchError('');
       try {
-        await Promise.all([
-          refreshSection('live'),
-          refreshSection('movies'),
-          refreshSection('series'),
-        ]);
+        await refreshAllSections();
       } catch (e) {
         if (!cancelled) setPrefetchError(e.message || 'Failed to load catalog');
       } finally {

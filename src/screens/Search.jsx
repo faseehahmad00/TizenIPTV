@@ -246,6 +246,7 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
                       title: s.name,
                       poster: s.stream_icon || s.cover,
                       url: client.movieUrl(s.stream_id, ext),
+                      urlList: client.movieUrlCandidates(s.stream_id, ext),
                       ext,
                       live: false,
                       startAt: cp?.position || 0,

@@ -20,7 +20,39 @@ const KEY = {
   FF: 417,
   REW: 412,
   MEDIA_PLAY_PAUSE: 10252,
+  RED: 403,
+  GREEN: 404,
+  YELLOW: 405,
+  BLUE: 406,
+  CH_UP: 427,
+  CH_DOWN: 428,
 };
+
+/** Keys the TV only sends to apps that ask for them */
+const REGISTERED_KEYS = [
+  'MediaPlayPause',
+  'MediaPlay',
+  'MediaPause',
+  'MediaStop',
+  'MediaFastForward',
+  'MediaRewind',
+  'ColorF0Red',
+  'ColorF1Green',
+  'ColorF2Yellow',
+  'ColorF3Blue',
+  'ChannelUp',
+  'ChannelDown',
+];
+
+export function registerRemoteKeys() {
+  REGISTERED_KEYS.forEach((name) => {
+    try {
+      window.tizen.tvinputdevice.registerKey(name);
+    } catch (_) {
+      /* this TV has no such key: still register the others */
+    }
+  });
+}
 
 const handlerStack = [];
 let listenerAttached = false;
@@ -28,6 +60,11 @@ let lastNavAt = 0;
 let lastNavKey = 0;
 /** Longer cooldown — Tizen remotes often double-fire arrow keys */
 const NAV_COOLDOWN_MS = 280;
+/** Pace of the highlight while an arrow is held down */
+const HOLD_STEP_MS = 120;
+let pressedKey = 0;
+let holding = false;
+let lastArrowEventAt = 0;
 /** Some TVs report one Back press as both keydown and tizenhwkey */
 const BACK_DEDUPE_MS = 250;
 let lastBackAt = 0;
@@ -287,9 +324,30 @@ function handleBack(source, e) {
   if (cfg && cfg.onBack) cfg.onBack(e);
 }
 
-function onDocumentKeyDown(e) {
-  if (e.repeat) return;
+/** True when this arrow press should move, false for a double-fire or a too-early repeat */
+function acceptArrow(code, repeat) {
+  const now = Date.now();
+  // Some TVs do not mark repeats, so a second keydown without a keyup counts too
+  const isRepeat = repeat || pressedKey === code;
+  // A gap in the repeats means the key was released, even if its keyup was missed
+  const wasHolding = holding && lastNavKey === code && now - lastArrowEventAt < NAV_COOLDOWN_MS;
+  pressedKey = code;
+  lastArrowEventAt = now;
+  if (lastNavKey === code && now - lastNavAt < (wasHolding ? HOLD_STEP_MS : NAV_COOLDOWN_MS)) {
+    return false;
+  }
+  holding = isRepeat;
+  lastNavAt = now;
+  lastNavKey = code;
+  return true;
+}
 
+function releaseKey() {
+  pressedKey = 0;
+  holding = false;
+}
+
+function onDocumentKeyDown(e) {
   const code = e.keyCode || e.which;
   const cfg = topHandler();
   if (!cfg) return;
@@ -303,12 +361,7 @@ function onDocumentKeyDown(e) {
     e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
 
-    const now = Date.now();
-    if (now - lastNavAt < NAV_COOLDOWN_MS && (lastNavKey === code || lastNavKey === 0)) {
-      return;
-    }
-    lastNavAt = now;
-    lastNavKey = code;
+    if (!acceptArrow(code, e.repeat)) return;
 
     const dir =
       code === KEY.LEFT ? 'left' : code === KEY.RIGHT ? 'right' : code === KEY.UP ? 'up' : 'down';
@@ -316,6 +369,9 @@ function onDocumentKeyDown(e) {
     moveFocus(dir);
     return;
   }
+
+  // Only arrows act again while held
+  if (e.repeat) return;
 
   if (code === KEY.ENTER) {
     e.preventDefault();
@@ -340,7 +396,13 @@ function onDocumentKeyDown(e) {
     code === KEY.PLAY_PAUSE ||
     code === KEY.STOP ||
     code === KEY.FF ||
-    code === KEY.REW
+    code === KEY.REW ||
+    code === KEY.RED ||
+    code === KEY.GREEN ||
+    code === KEY.YELLOW ||
+    code === KEY.BLUE ||
+    code === KEY.CH_UP ||
+    code === KEY.CH_DOWN
   ) {
     if (cfg.onMedia) cfg.onMedia(code, e);
   }
@@ -361,6 +423,8 @@ function onTizenHwKey(e) {
 function ensureListener() {
   if (listenerAttached) return;
   document.addEventListener('keydown', onDocumentKeyDown, true);
+  document.addEventListener('keyup', releaseKey, true);
+  window.addEventListener('blur', releaseKey);
   window.addEventListener('tizenhwkey', onTizenHwKey, true);
   listenerAttached = true;
 }

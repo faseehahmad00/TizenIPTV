@@ -70,6 +70,7 @@ export default function MovieDetail({ client, movie, onBack, onPlay, resumeTick 
       title: movie.name,
       poster,
       url: client.movieUrl(movie.stream_id, ext),
+      urlList: client.movieUrlCandidates(movie.stream_id, ext),
       ext,
       live: false,
       startAt,

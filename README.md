@@ -14,7 +14,9 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 - **Themes**: 10 color themes in Settings, each with a full-screen preview before you apply it
 - **Editable login**: change the server, username or password without losing favorites or watch progress
 - **Samsung AVPlay** playback on the TV, with an HTML5 video fallback elsewhere
-- **Remote control navigation**, including the media keys
+- **Remote control navigation**, including the media, channel and color keys; hold an arrow to keep moving
+- **Format fallback**: if a movie or episode does not open, the app tries the other formats your provider may offer
+- **Playback test** in Settings, with sample videos and a log of what the TV reports
 
 ## What you need
 
@@ -86,6 +88,9 @@ The script expects the extension's tools in `~/.tizen-extension-platform`.
 | OK | Select, or play and pause in the player |
 | Left / Right on the seek bar | Seek |
 | Play, Pause, Stop, Rewind, Fast forward | Control playback |
+| Channel up / down | Next or previous channel while watching Live TV |
+| Red, Green, Yellow, Blue | Open Live TV, Movies, Series or Search |
+| Yellow in the player | Show or hide playback details |
 | Back | Previous screen; asks before closing the app from Home |
 
 ## Your data
@@ -137,4 +142,5 @@ Tizen 5 TVs use an old browser engine, and the build does not add polyfills, so 
 
 - **The TV does not connect:** check that Developer Mode is on, that the IP address entered on the TV is your computer's current one, and that both are on the same network.
 - **The install fails with a signature or certificate error:** make sure the certificate profile is active and includes this TV. If the app was installed earlier with a different certificate, remove it from the TV first.
+- **A video does not play:** open **Settings → Playback test**. If the samples play but your provider's movie does not, the problem is with that stream or its format. The log hides your provider's address and login.
 - **Sign-in fails:** check the server URL, including `http://` or `https://` and the port.

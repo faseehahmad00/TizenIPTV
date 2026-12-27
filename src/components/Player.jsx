@@ -2,6 +2,13 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPlayerController } from '../player/avplay';
 import { bindRemoteKeys, KEY, ensureFocus, focusSelector } from '../navigation/focus';
 import { saveCheckpoint, removeCheckpoint, isNearlyFinished, registerWatching } from '../storage/checkpoints';
+import {
+  EMPTY_DIAGNOSTICS,
+  detectUrlKind,
+  formatDiagnosticsEntry,
+  sanitizeText,
+} from '../player/diagnostics';
+import { storageKey } from '../storage/keys';
 import { toast } from './Toast';
 import { Icon } from './Icons';
 import './Player.css';
@@ -9,6 +16,21 @@ import './Player.css';
 const RETRY_DELAYS_MS = [10000, 20000, 3000];
 /** Save often — 2 min alone is too sparse if pause hooks miss */
 const CHECKPOINT_INTERVAL_MS = 30 * 1000;
+
+const DIAGNOSTICS_KEY = storageKey('debug_playback');
+
+function readDiagnosticsFlag() {
+  try {
+    return localStorage.getItem(DIAGNOSTICS_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function formatName(url) {
+  const kind = detectUrlKind(url);
+  return kind === 'unknown' ? 'other' : kind.toUpperCase();
+}
 
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -40,6 +62,8 @@ export default function Player({
   const [retryLabel, setRetryLabel] = useState('');
   const [sliderPct, setSliderPct] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [diagnosticsOn, setDiagnosticsOn] = useState(readDiagnosticsFlag);
+  const [diagnostics, setDiagnostics] = useState(EMPTY_DIAGNOSTICS);
 
   const playerRef = useRef(null);
   const hideTimer = useRef(null);
@@ -146,6 +170,16 @@ export default function Player({
     }, 4500);
   }, []);
 
+  const toggleDiagnostics = useCallback(() => {
+    const next = !readDiagnosticsFlag();
+    try {
+      localStorage.setItem(DIAGNOSTICS_KEY, next ? '1' : '0');
+    } catch (_) {
+      /* ignore */
+    }
+    setDiagnosticsOn(next);
+  }, []);
+
   const syncPaused = useCallback(() => {
     const p = playerRef.current;
     if (p) setPaused(!p.isPlaying());
@@ -213,6 +247,9 @@ export default function Player({
   useEffect(() => {
     let cancelled = false;
     let retrying = false;
+    /** True once the current stream has really played, so its format is known to work */
+    let progressed = false;
+    let openedAtSec = 0;
     resumeAtRef.current = startPosition || 0;
     currentRef.current = startPosition || 0;
     urlIndexRef.current = 0;
@@ -255,7 +292,18 @@ export default function Player({
       },
       onError: async (err) => {
         if (cancelled || retrying) return;
-        await runRetries(String(err || 'Playback error'));
+        const next = urlIndexRef.current + 1;
+        if (!item.live && !progressed && next < urlList.length) {
+          // It opened but this TV cannot play it: go straight to the next format
+          try {
+            await openFailFast(resumeAtRef.current, next);
+            if (!cancelled) onOpened();
+            return;
+          } catch (_) {
+            /* fall through to the timed retries */
+          }
+        }
+        if (!cancelled) await runRetries(String(err || 'Playback error'));
       },
       onEnded: () => {
         if (cancelled) return;
@@ -289,7 +337,11 @@ export default function Player({
         }
         exitPlayerRef.current();
       },
+      onDiagnostics: (next) => {
+        if (!cancelled) setDiagnostics(next);
+      },
       onTimeUpdate: (t, d) => {
+        if (t > openedAtSec + 2) progressed = true;
         if (draggingRef.current) return;
         if (d > 0) {
           durationRef.current = d;
@@ -311,15 +363,28 @@ export default function Player({
     }, CHECKPOINT_INTERVAL_MS);
 
     async function tryOpen(url, startAt) {
+      progressed = false;
+      openedAtSec = item.live ? 0 : startAt || 0;
       await controller.open(url, { live: !!item.live, startAt: item.live ? 0 : startAt });
     }
 
-    async function openFailFast(startAt) {
+    function onOpened() {
+      setRetryLabel('');
+      setBuffering(false);
+      setPaused(false);
+      bumpControls();
+    }
+
+    async function openFailFast(startAt, firstIndex = 0) {
       let lastError = null;
-      for (let i = 0; i < urlList.length; i++) {
+      for (let i = firstIndex; i < urlList.length; i++) {
         if (cancelled) return;
         const url = urlList[i] || item.url;
         urlIndexRef.current = i;
+        if (i > 0 && !item.live) {
+          setBuffering(true);
+          setRetryLabel(`Trying another format (${formatName(url)})…`);
+        }
         try {
           await tryOpen(url, startAt);
           return;
@@ -339,6 +404,7 @@ export default function Player({
       if (retrying || cancelled) return;
       retrying = true;
       const startAt = item.live ? 0 : resumeAtRef.current || 0;
+      const keepFormat = !item.live && progressed;
       let lastError = reason;
       try {
         controller.close();
@@ -357,16 +423,15 @@ export default function Player({
         setRetryLabel(`Retrying ${attempt}/3…`);
         try {
           if (urlList.length > 1) {
-            urlIndexRef.current = (urlIndexRef.current + 1) % urlList.length;
-            const rotated = [
-              ...urlList.slice(urlIndexRef.current),
-              ...urlList.slice(0, urlIndexRef.current),
-            ];
+            // A movie that was already playing only lost its connection: same format first
+            const first = (urlIndexRef.current + (keepFormat ? 0 : 1)) % urlList.length;
+            const rotated = [...urlList.slice(first), ...urlList.slice(0, first)];
             let opened = false;
             let err = null;
             for (let i = 0; i < rotated.length; i++) {
               try {
                 await tryOpen(rotated[i], startAt);
+                urlIndexRef.current = (first + i) % urlList.length;
                 opened = true;
                 break;
               } catch (e) {
@@ -382,11 +447,9 @@ export default function Player({
           } else {
             await tryOpen(item.url, startAt);
           }
-          setRetryLabel('');
-          setBuffering(false);
-          setPaused(false);
+          if (cancelled) return;
           retrying = false;
-          bumpControls();
+          onOpened();
           return;
         } catch (e) {
           lastError = e?.message || String(e);
@@ -400,7 +463,7 @@ export default function Player({
       setRetryLabel('');
       setBuffering(false);
       retrying = false;
-      toast(lastError || 'Playback failed after 3 retries', 'error');
+      toast(sanitizeText(lastError) || 'Playback failed after 3 retries', 'error');
     }
 
     (async () => {
@@ -409,9 +472,7 @@ export default function Player({
       try {
         await openFailFast(resumeAtRef.current);
         if (cancelled) return;
-        setBuffering(false);
-        setPaused(false);
-        bumpControls();
+        onOpened();
         setTimeout(() => ensureFocus(), 80);
       } catch (e) {
         if (!cancelled) await runRetries(e?.message || 'Failed to start playback');
@@ -472,7 +533,11 @@ export default function Player({
       },
       onMedia: (code) => {
         bumpControls();
-        if (code === KEY.PLAY) {
+        if (code === KEY.YELLOW) {
+          toggleDiagnostics();
+        } else if (code === KEY.CH_UP || code === KEY.CH_DOWN) {
+          if (item.live) switchChannel(code === KEY.CH_UP ? 1 : -1);
+        } else if (code === KEY.PLAY) {
           controller.play();
           setPaused(false);
         } else if (code === KEY.PAUSE) {
@@ -583,6 +648,21 @@ export default function Player({
     >
       {buffering || retryLabel ? (
         <div className="player-buffer">{retryLabel || 'Buffering…'}</div>
+      ) : null}
+
+      {diagnosticsOn ? (
+        <div className="player-diagnostics">
+          <div className="player-diagnostics-head">
+            Playback details · {diagnostics.context.playerType} · {diagnostics.context.urlKind}
+            {diagnostics.context.live ? ' · live' : ''}
+          </div>
+          <div>{diagnostics.context.url}</div>
+          {diagnostics.entries.map((entry, i) => (
+            <div key={i} className="player-diagnostics-line">
+              {formatDiagnosticsEntry(entry)}
+            </div>
+          ))}
+        </div>
       ) : null}
 
       <div className={`player-ui ${controlsVisible ? 'is-visible' : 'is-hidden'}`}>

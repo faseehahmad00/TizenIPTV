@@ -299,3 +299,31 @@ body.avplay-active,
 body.avplay-active .screen {
   display: none !important;
 }
+
+.player-diagnostics {
+  position: absolute;
+  top: 130px;
+  right: 48px;
+  z-index: 220;
+  width: 780px; /* stops short of the play button in the middle */
+  padding: 16px 20px;
+  border: 1px solid var(--player-control-border);
+  border-radius: 12px;
+  background: var(--player-buffer-bg);
+  color: var(--on-media);
+  font-size: 18px;
+  line-height: 1.4;
+  word-break: break-word;
+  pointer-events: none;
+}
+
+.player-diagnostics-head {
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.player-diagnostics-line {
+  font-family: monospace;
+  white-space: pre-wrap;
+}

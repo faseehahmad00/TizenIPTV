@@ -3,6 +3,16 @@
  * Seek uses absolute seekTo + sticky seek-lock so UI doesn't flicker/revert.
  */
 
+import { createPlaybackDiagnostics, detectUrlKind } from './diagnostics';
+
+/**
+ * The TV has a single AVPlay engine, shared by every controller. The latest open() owns
+ * it, so a stream that was left while still loading cannot stop the one that replaced it.
+ */
+let engineOwner = 0;
+
+const FULL_SCREEN_RECT = { left: 0, top: 0, width: 1920, height: 1080 };
+
 function hasAvplay() {
   return typeof window !== 'undefined' && window.webapis && window.webapis.avplay;
 }
@@ -23,9 +33,43 @@ const PREPARE_TIMEOUT_MS = 18000;
 const SEEK_LOCK_MS = 5000;
 const SEEK_STICKY_MS = 10000;
 
-export function createPlayerController({ onBuffering, onError, onEnded, onTimeUpdate } = {}) {
+/** displayRect returns where the video goes, in 1920x1080 coordinates. Default: full screen. */
+export function createPlayerController({
+  onBuffering,
+  onError,
+  onEnded,
+  onTimeUpdate,
+  onDiagnostics,
+  displayRect = () => FULL_SCREEN_RECT,
+} = {}) {
   const mode = hasAvplay() ? 'avplay' : 'html5';
   let videoEl = null;
+  /** engineOwner value of this controller's current stream, 0 when closed */
+  let session = 0;
+  let cancelPrepare = null;
+  const diagnostics = createPlaybackDiagnostics({ onUpdate: onDiagnostics, readState });
+
+  function ownsEngine(id = session) {
+    return id !== 0 && id === session && id === engineOwner;
+  }
+
+  function readState() {
+    const times = { currentTime: lastKnownTime, duration: lastKnownDuration };
+    try {
+      if (mode === 'avplay') {
+        return { ...times, state: ownsEngine() ? window.webapis.avplay.getState() : 'NONE' };
+      }
+      if (!videoEl) return { ...times, state: 'NONE' };
+      const code = videoEl.error ? videoEl.error.code : 0;
+      return {
+        ...times,
+        state: `${videoEl.paused ? 'PAUSED' : 'PLAYING'}/ready${videoEl.readyState}/net${videoEl.networkState}/err${code}`,
+      };
+    } catch (_) {
+      return { ...times, state: 'unknown' };
+    }
+  }
+
   let timeTimer = null;
   let prepared = false;
   let isLive = false;
@@ -138,7 +182,8 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
     if (mode !== 'avplay') return;
     const avplay = window.webapis.avplay;
     try {
-      avplay.setDisplayRect(0, 0, 1920, 1080);
+      const r = displayRect();
+      avplay.setDisplayRect(r.left, r.top, r.width, r.height);
     } catch (_) {
       /* ignore */
     }
@@ -313,7 +358,58 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
     }
   }
 
-  async function open(url, { live = false, startAt = 0 } = {}) {
+  /** Resolves when the engine is ready. An engine error or close() before that rejects. */
+  function prepareAvplay(id) {
+    const avplay = window.webapis.avplay;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const settle = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cancelPrepare = null;
+        fn(value);
+      };
+      const timer = setTimeout(() => {
+        if (ownsEngine(id)) closeAvplayQuiet();
+        settle(reject, new Error('Prepare timeout'));
+      }, PREPARE_TIMEOUT_MS);
+      cancelPrepare = (e) => settle(reject, e || new Error('AVPlay prepare failed'));
+
+      try {
+        avplay.prepareAsync(
+          () => {
+            if (!settled) prepared = true;
+            settle(resolve);
+          },
+          (e) => settle(reject, e || new Error('AVPlay prepare failed'))
+        );
+      } catch (e) {
+        settle(reject, e || new Error('AVPlay prepare failed'));
+      }
+    });
+  }
+
+  async function open(url, options = {}) {
+    if (cancelPrepare) cancelPrepare(new Error('Replaced by another stream'));
+    engineOwner += 1;
+    session = engineOwner;
+    const id = session;
+    diagnostics.start(url, {
+      playerType: mode === 'avplay' ? 'AVPlay' : 'HTML5',
+      live: options.live,
+    });
+    diagnostics.log('open', detectUrlKind(url));
+    try {
+      await openStream(id, url, options);
+      diagnostics.log('playing');
+    } catch (e) {
+      if (id === session) diagnostics.log('open-failed', e);
+      throw e;
+    }
+  }
+
+  async function openStream(id, url, { live = false, startAt = 0 }) {
     prepared = false;
     isLive = !!live;
     seekLockUntil = 0;
@@ -332,11 +428,30 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
       configureStreaming(live, url);
 
       avplay.setListener({
-        onbufferingstart: () => onBuffering && onBuffering(true),
-        onbufferingcomplete: () => onBuffering && onBuffering(false),
-        onstreamcompleted: () => onEnded && onEnded(),
-        onerror: (err) => onError && onError(err),
+        onbufferingstart: () => {
+          if (!ownsEngine(id)) return;
+          diagnostics.log('buffering');
+          if (onBuffering) onBuffering(true);
+        },
+        onbufferingcomplete: () => {
+          if (!ownsEngine(id)) return;
+          diagnostics.log('buffered');
+          if (onBuffering) onBuffering(false);
+        },
+        onstreamcompleted: () => {
+          if (!ownsEngine(id)) return;
+          diagnostics.log('completed');
+          if (onEnded) onEnded();
+        },
+        onerror: (err) => {
+          if (!ownsEngine(id)) return;
+          diagnostics.log('error', err);
+          // Before it is ready this is a failed open, so the caller can try the next address
+          if (cancelPrepare) cancelPrepare(new Error(String((err && err.message) || err)));
+          else if (prepared && onError) onError(err);
+        },
         oncurrentplaytime: (tMs) => {
+          if (!ownsEngine(id)) return;
           const sec = (tMs || 0) / 1000;
           const d = readDuration();
           if (d > 0) lastKnownDuration = d;
@@ -344,43 +459,8 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
         },
       });
 
-      await new Promise((resolve, reject) => {
-        let settled = false;
-        const timer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          try {
-            closeAvplayQuiet();
-          } catch (_) {
-            /* ignore */
-          }
-          reject(new Error('Prepare timeout'));
-        }, PREPARE_TIMEOUT_MS);
-
-        try {
-          avplay.prepareAsync(
-            () => {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timer);
-              prepared = true;
-              resolve();
-            },
-            (e) => {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timer);
-              reject(e || new Error('AVPlay prepare failed'));
-            }
-          );
-        } catch (e) {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          reject(e || new Error('AVPlay prepare failed'));
-        }
-      });
-
+      await prepareAvplay(id);
+      diagnostics.log('prepared');
       applyDisplay();
 
       if (!live && startAt > 5) {
@@ -390,7 +470,7 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
             () => {},
             // Some streams refuse to seek before playback starts: try again once playing
             () => {
-              if (prepared) seekTo(startAt);
+              if (prepared && ownsEngine(id)) seekTo(startAt);
             }
           );
           lastKnownTime = startAt;
@@ -416,10 +496,6 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
       videoEl.setAttribute('playsinline', 'true');
       Object.assign(videoEl.style, {
         position: 'fixed',
-        left: '0',
-        top: '0',
-        width: '1920px',
-        height: '1080px',
         zIndex: '150',
         background: 'var(--video-bg)',
         objectFit: 'contain',
@@ -428,14 +504,22 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
       videoEl.addEventListener('waiting', () => onBuffering && onBuffering(true));
       videoEl.addEventListener('playing', () => onBuffering && onBuffering(false));
       videoEl.addEventListener('ended', () => onEnded && onEnded());
-      videoEl.addEventListener('error', () => onError && onError('HTML5 media error'));
+      videoEl.addEventListener('error', () => {
+        // Before it is ready, play() rejects and the caller tries the next address
+        if (prepared && onError) onError('HTML5 media error');
+      });
+      ['loadedmetadata', 'canplay', 'waiting', 'stalled', 'ended', 'error'].forEach((name) =>
+        videoEl.addEventListener(name, () => diagnostics.log(name))
+      );
       videoEl.addEventListener('timeupdate', () => {
+        if (!videoEl) return; // closed with this event still queued
         if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
           lastKnownDuration = videoEl.duration;
         }
         acceptEngineTime(videoEl.currentTime);
       });
       videoEl.addEventListener('seeked', () => {
+        if (!videoEl) return;
         seekLockUntil = 0;
         seekStickyUntil = 0;
         if (Number.isFinite(videoEl.currentTime)) {
@@ -445,6 +529,10 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
       });
     }
 
+    const rect = displayRect();
+    ['left', 'top', 'width', 'height'].forEach((k) => {
+      videoEl.style[k] = `${rect[k]}px`;
+    });
     videoEl.style.display = 'block';
     videoEl.src = url;
     videoEl.load();
@@ -491,14 +579,15 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
   }
 
   function close() {
+    const owned = ownsEngine();
+    if (session) diagnostics.log('close');
+    session = 0;
     clearTimer();
+    if (cancelPrepare) cancelPrepare(new Error('Closed'));
     seekLockUntil = 0;
     seekStickyUntil = 0;
     try {
-      if (mode === 'avplay') {
-        window.webapis.avplay.stop();
-        window.webapis.avplay.close();
-      }
+      if (mode === 'avplay' && owned) closeAvplayQuiet();
     } catch (_) {
       /* ignore */
     }
@@ -513,7 +602,7 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
       }
       videoEl = null;
     }
-    setAvplayPageTransparent(false);
+    if (owned) setAvplayPageTransparent(false);
     prepared = false;
   }
 

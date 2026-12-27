@@ -23,6 +23,7 @@ function buildPlaylist(episodes, seasonKey, series, client) {
       subtitle: ep.title || ep.name || '',
       poster: series.cover,
       url: client.seriesUrl(ep.id, ext),
+      urlList: client.seriesUrlCandidates(ep.id, ext),
       ext,
       live: false,
     };

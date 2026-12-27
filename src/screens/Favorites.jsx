@@ -43,6 +43,7 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
         title: item.title,
         poster: item.poster,
         url: client.movieUrl(item.id, ext),
+        urlList: client.movieUrlCandidates(item.id, ext),
         ext,
         live: false,
         startAt: cp?.position || 0,

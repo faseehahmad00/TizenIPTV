@@ -6,7 +6,14 @@ import ScreenHeader from '../components/ScreenHeader';
 import { getSavedTheme, themeLabel } from '../theme/themes';
 import './Settings.css';
 
-export default function Settings({ session, onBack, onOpenThemes, onEditLogin, onLogout }) {
+export default function Settings({
+  session,
+  onBack,
+  onOpenThemes,
+  onEditLogin,
+  onPlaybackTest,
+  onLogout,
+}) {
   useEffect(() => {
     focusFirst();
   }, []);
@@ -32,6 +39,23 @@ export default function Settings({ session, onBack, onOpenThemes, onEditLogin, o
             </button>
           </div>
           <p className="settings-note">Now using {themeLabel(getSavedTheme())}</p>
+        </section>
+
+        <section className="settings-section">
+          <h2>Playback</h2>
+          <div className="settings-actions" data-focus-row>
+            <button
+              type="button"
+              className="btn focusable"
+              data-focusable="true"
+              onClick={onPlaybackTest}
+            >
+              Open playback test
+            </button>
+          </div>
+          <p className="settings-note">
+            Plays sample videos and shows what the TV reports, to find out why something does not play.
+          </p>
         </section>
 
         <section className="settings-section">

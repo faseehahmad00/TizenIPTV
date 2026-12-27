@@ -38,6 +38,8 @@ const html = `<!DOCTYPE html>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Supplied by the TV: defines window.webapis, which AVPlay needs. Missing in a browser. -->
+    <script src="$WEBAPIS/webapis/webapis.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>
