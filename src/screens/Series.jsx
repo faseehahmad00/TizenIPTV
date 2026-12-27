@@ -107,7 +107,7 @@ export default function Series({ onBack, onOpenSeries }) {
       await catalog.refreshSection('series');
       toast('Series refreshed', 'success');
     } catch (e) {
-      toast(e.message || 'Refresh failed', 'error');
+      toast(`Could not refresh Series: ${e.message || 'unknown error'}`, 'error');
     }
   }
 

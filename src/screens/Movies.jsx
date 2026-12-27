@@ -108,7 +108,7 @@ export default function Movies({ onBack, onOpenMovie }) {
       await catalog.refreshSection('movies');
       toast('Movies refreshed', 'success');
     } catch (e) {
-      toast(e.message || 'Refresh failed', 'error');
+      toast(`Could not refresh Movies: ${e.message || 'unknown error'}`, 'error');
     }
   }
 

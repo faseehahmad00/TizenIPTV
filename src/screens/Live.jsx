@@ -121,7 +121,7 @@ export default function Live({ client, onBack, onPlay }) {
       await catalog.refreshSection('live');
       toast('Live TV refreshed', 'success');
     } catch (e) {
-      toast(e.message || 'Refresh failed', 'error');
+      toast(`Could not refresh Live TV: ${e.message || 'unknown error'}`, 'error');
     }
   }
 
