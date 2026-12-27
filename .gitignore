@@ -1,0 +1,29 @@
+node_modules/
+dist/
+www/
+Debug/
+Release/
+.DS_Store
+*.wgt
+.tizen-rds/
+.env
+.env.*
+/assets/
+
+# Local editor settings
+.vscode/
+
+# Signing certificates
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.csr
+*.pri
+*.pwd
+author-signature.xml
+signature*.xml
+profiles.xml
+device-profile.xml

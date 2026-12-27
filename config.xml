@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://yourdomain/TizenIPTV" version="1.0.0" viewmodes="maximized">
+   <name>TizenIPTV</name>
+   <icon src="icon.png"></icon>
+   <content src="index.html"></content>
+   <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"></feature>
+   <access origin="*" subdomains="true"></access>
+   <tizen:privilege name="http://tizen.org/privilege/internet"/>
+   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+   <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+   <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"></tizen:setting>
+   <tizen:application id="DFhhKEiLw7.TizenIPTV" package="DFhhKEiLw7" required_version="5.0"></tizen:application>
+   <tizen:metadata key="http://tizen.org/metadata/app_ui_type/base_screen_resolution" value="extensive"></tizen:metadata>
+   <tizen:profile name="tv-samsung"></tizen:profile>
+   <tizen:content-security-policy>default-src * 'self' data: blob:; script-src * 'self' 'unsafe-inline' 'unsafe-eval'; style-src * 'self' 'unsafe-inline'; connect-src *; media-src *; img-src * data: blob:;</tizen:content-security-policy>
+</widget>

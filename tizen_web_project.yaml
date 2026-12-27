@@ -1,0 +1,69 @@
+# Project type [web_app, test_runner]
+project_type: web_app
+
+# Default profile, Tizen API version
+profile: tv-samsung
+api_version: "10.0"
+
+# Build type [Debug/ Release/ Test]
+build_type: Debug
+
+# Output name for application
+output_name: TizenIPTV
+
+# Output path for build
+output_path: ""
+
+# Enable size optimization of wgt for web workspace
+opt: false
+
+# Signing profile — set your Samsung TV certificate profile name here after creating it
+signing_profile: ""
+
+# list of certs in web project (.trust-anchor)
+trust_anchor: []
+
+# Must match paths the Tizen extension RDS baseline packages
+files:
+  - icon.png
+  - index.html
+  - js/main.js
+  - css/style.css
+  - images/tizen_32.png
+
+excludes:
+  - Build/*
+  - Debug/*
+  - Directory.Build.targets
+  - Release/*
+  - Test/*
+  - node_modules/*
+  - src/*
+  - dist/*
+  - www/*
+  - scripts/*
+  - \.Build/.*
+  - \.buildResult/.*
+  - \.csproj
+  - \.externalToolBuilders/.*
+  - \.gn
+  - \.obj/.*
+  - \.package/.*
+  - \.project
+  - \.rds_delta
+  - \.sdk_delta.info
+  - \.settings/.*
+  - \.sign/.*
+  - \.tizen-ui-builder-tool.xml
+  - \.tproject
+  - \.wgt
+  - tizen_web_project.yaml
+  - webUnitTest/*
+  - package\.json
+  - package-lock\.json
+  - vite\.config\.js
+  - index\.vite\.html
+  - README\.md
+  - \.gitignore
+
+deps: []
