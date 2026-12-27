@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PosterCard } from '../components/PosterCard';
 import { getFavorites, removeFavorite } from '../storage/favorites';
 import { getCheckpoint } from '../storage/checkpoints';
@@ -6,11 +6,20 @@ import { focusCardAt } from '../navigation/focus';
 import { toast } from '../components/Toast';
 import ScreenHeader from '../components/ScreenHeader';
 
-export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
+export default function Favorites({ client, active = true, onBack, onPlay, onOpenSeries }) {
   const [tick, setTick] = useState(0);
-  const favorites = useMemo(() => getFavorites(), [tick]);
+  // Read again on return, in case one was removed on its own page
+  const favorites = useMemo(() => getFavorites(), [tick, active]);
 
   const listRef = useRef(null);
+  /** Changes on every OK and on leaving, so a slow answer cannot start a movie too late */
+  const requestRef = useRef(0);
+  useEffect(
+    () => () => {
+      requestRef.current += 1;
+    },
+    [active]
+  );
 
   async function openItem(item) {
     if (item.type === 'live') {
@@ -26,6 +35,8 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
       return;
     }
     if (item.type === 'movie') {
+      requestRef.current += 1;
+      const request = requestRef.current;
       let ext = 'mp4';
       try {
         const info = await client.getVodInfo(item.id);
@@ -36,6 +47,7 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
       } catch {
         /* use default */
       }
+      if (request !== requestRef.current) return;
       const cp = getCheckpoint('movie', item.id);
       onPlay({
         type: 'movie',
