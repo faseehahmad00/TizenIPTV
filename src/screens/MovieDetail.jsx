@@ -5,6 +5,7 @@ import { isFavorite, toggleFavorite } from '../storage/favorites';
 import { getCheckpoint, formatResumeLabel } from '../storage/checkpoints';
 import { focusSelector } from '../navigation/focus';
 import ScreenHeader from '../components/ScreenHeader';
+import { Poster } from '../components/PosterCard';
 import './Detail.css';
 
 export default function MovieDetail({ client, movie, onBack, onPlay, resumeTick = 0 }) {
@@ -93,14 +94,9 @@ export default function MovieDetail({ client, movie, onBack, onPlay, resumeTick 
       {!loading ? (
         <div className="detail-body">
           <div className="detail-poster-wrap">
-            <img
-              className="detail-poster"
-              src={poster}
-              alt=""
-              onError={(e) => {
-                e.currentTarget.style.opacity = '0.3';
-              }}
-            />
+            <div className="detail-poster">
+              <Poster src={poster} />
+            </div>
           </div>
           <div className="detail-info">
             {plot ? <p className="detail-plot">{plot}</p> : <p className="detail-plot">No description available.</p>}

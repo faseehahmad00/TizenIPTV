@@ -5,6 +5,7 @@ import { isFavorite, toggleFavorite } from '../storage/favorites';
 import { getCheckpoint, getSeriesContinue, formatResumeLabel } from '../storage/checkpoints';
 import { focusSelector } from '../navigation/focus';
 import ScreenHeader from '../components/ScreenHeader';
+import { Poster } from '../components/PosterCard';
 import './Detail.css';
 
 function buildPlaylist(episodes, seasonKey, series, client) {
@@ -176,14 +177,9 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
       {!loading && !error ? (
         <div className="detail-body series-detail-body">
           <div className="detail-poster-wrap">
-            <img
-              className="detail-poster"
-              src={series.cover || ''}
-              alt=""
-              onError={(e) => {
-                e.currentTarget.style.opacity = '0.3';
-              }}
-            />
+            <div className="detail-poster">
+              <Poster src={series.cover} />
+            </div>
             {canContinue ? (
               <button
                 type="button"

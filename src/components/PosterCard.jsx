@@ -1,3 +1,21 @@
+/** A picture that hides itself when it is missing or broken, so the panel behind it shows */
+export function Poster({ src, className }) {
+  if (!src) return null;
+  return (
+    <img
+      className={className}
+      src={src}
+      alt=""
+      onLoad={(e) => {
+        e.currentTarget.style.visibility = '';
+      }}
+      onError={(e) => {
+        e.currentTarget.style.visibility = 'hidden';
+      }}
+    />
+  );
+}
+
 export function PosterCard({
   title,
   subtitle,
@@ -16,14 +34,7 @@ export function PosterCard({
       onFocus={onFocus}
     >
       <div className="thumb-wrap">
-        <img
-          className="thumb"
-          src={image || ''}
-          alt=""
-          onError={(e) => {
-            e.currentTarget.style.opacity = '0.25';
-          }}
-        />
+        <Poster className="thumb" src={image} />
         <div className="title-bar" title={title}>
           <div className="title-text">{title}</div>
         </div>
