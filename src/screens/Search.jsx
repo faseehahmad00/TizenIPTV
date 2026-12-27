@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PosterCard } from '../components/PosterCard';
 import { toast } from '../components/Toast';
-import { focusDefault } from '../navigation/focus';
+import { focusDefault, focusSelector } from '../navigation/focus';
 import { getCheckpoint } from '../storage/checkpoints';
 import { useCatalog } from '../catalog/CatalogContext';
 import ScreenHeader from '../components/ScreenHeader';
@@ -164,6 +164,7 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
                   clearRecent();
                   setRecent([]);
                   lastCommitted.current = '';
+                  setTimeout(() => focusDefault(), 40); // this button is gone now
                   toast('Recent searches cleared', 'success');
                 }}
               >
@@ -178,7 +179,12 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
                   className="btn focusable"
                   data-focusable="true"
                   style={{ marginRight: 12 }}
-                  onClick={() => setQuery(r)}
+                  onClick={() => {
+                    setQuery(r);
+                    setDebounced(r);
+                    // The recent searches make room for the results
+                    setTimeout(() => focusSelector('.poster-card'), 40);
+                  }}
                 >
                   {r}
                 </button>

@@ -102,6 +102,8 @@ export default function Movies({ onBack, onOpenMovie }) {
   }, [loadMore, loading]);
 
   async function handleRefresh() {
+    // The button is not disabled meanwhile, because that would drop the highlight
+    if (refreshing) return;
     try {
       await catalog.refreshSection('movies');
       toast('Movies refreshed', 'success');
@@ -128,7 +130,7 @@ export default function Movies({ onBack, onOpenMovie }) {
                 setVisibleCount(BATCH);
               }}
             />
-            <IconButton icon="refresh" label="Refresh" disabled={refreshing} onClick={handleRefresh} />
+            <IconButton icon="refresh" label="Refresh" onClick={handleRefresh} />
           </>
         }
       />

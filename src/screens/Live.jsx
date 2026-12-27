@@ -115,6 +115,8 @@ export default function Live({ client, onBack, onPlay }) {
   }
 
   async function handleRefresh() {
+    // The button is not disabled meanwhile, because that would drop the highlight
+    if (refreshing) return;
     try {
       await catalog.refreshSection('live');
       toast('Live TV refreshed', 'success');
@@ -133,7 +135,6 @@ export default function Live({ client, onBack, onPlay }) {
           <IconButton
             icon="refresh"
             label="Refresh"
-            disabled={refreshing}
             onClick={handleRefresh}
           />
         }

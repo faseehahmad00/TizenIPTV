@@ -101,6 +101,8 @@ export default function Series({ onBack, onOpenSeries }) {
   }, [loadMore, loading]);
 
   async function handleRefresh() {
+    // The button is not disabled meanwhile, because that would drop the highlight
+    if (refreshing) return;
     try {
       await catalog.refreshSection('series');
       toast('Series refreshed', 'success');
@@ -127,7 +129,7 @@ export default function Series({ onBack, onOpenSeries }) {
                 setVisibleCount(BATCH);
               }}
             />
-            <IconButton icon="refresh" label="Refresh" disabled={refreshing} onClick={handleRefresh} />
+            <IconButton icon="refresh" label="Refresh" onClick={handleRefresh} />
           </>
         }
       />
