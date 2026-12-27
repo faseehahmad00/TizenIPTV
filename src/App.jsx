@@ -519,9 +519,8 @@ export default function App() {
       });
     } catch (e) {
       if (e.isAuthError) {
-        // The server refused this login: show it in the form to correct
-        setFailedLogin(saved);
-        toast(`Could not sign in: ${e.message || 'unknown error'}. Check your login.`, 'error');
+        // The server refused this login: show it in the form to correct, with the reason
+        setFailedLogin({ ...saved, problem: `Could not sign in: ${e.message || 'unknown error'}` });
       } else {
         // Server or network problem: the saved login is still good
         setConnectError(e.message || 'Connection failed');

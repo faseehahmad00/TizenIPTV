@@ -8,6 +8,8 @@ import './Login.css';
 /**
  * Sign-in form. With `editing`, it changes the saved login instead: nothing is
  * saved until the new details have signed in, so a typo cannot lose the old login.
+ * `initial.problem` is why the saved login was refused. A problem stays on the form until
+ * the next try: a toast alone is gone before everyone has read it.
  */
 export default function Login({ initial, editing = false, onSuccess, onBack }) {
   const [playlistName, setPlaylistName] = useState(initial?.playlistName || '');
@@ -15,6 +17,7 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
   const [username, setUsername] = useState(initial?.username || '');
   const [password, setPassword] = useState(initial?.password || '');
   const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState(initial?.problem || '');
   const openRef = useRef(true);
 
   useEffect(() => {
@@ -84,9 +87,10 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
     e?.preventDefault?.();
     if (loading) return;
     if (!playlistName.trim() || !server.trim() || !username.trim() || !password) {
-      toast('Please fill in all fields', 'error');
+      setProblem('Please fill in all fields');
       return;
     }
+    setProblem('');
     setLoading(true);
     try {
       const normalized = normalizeServerUrl(server);
@@ -108,7 +112,7 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
     } catch (err) {
       if (!openRef.current) return;
       const message = err.message || 'Login failed';
-      toast(err.isAuthError ? message : `${message}. Check the server address.`, 'error');
+      setProblem(err.isAuthError ? message : `${message}. Check the server address.`);
     } finally {
       setLoading(false);
     }
@@ -118,10 +122,11 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
     <div className="screen login-screen">
       <form className="login-card" onSubmit={handleSubmit}>
         <h1>{editing ? 'Edit login' : 'HomeTV'}</h1>
-        <p className="subtitle">
-          {editing
-            ? 'Your favorites and watch progress are kept'
-            : 'Sign in with your Xtream Codes playlist'}
+        <p className={`subtitle ${problem ? 'login-problem' : ''}`}>
+          {problem ||
+            (editing
+              ? 'Your favorites and watch progress are kept'
+              : 'Sign in with your Xtream Codes playlist')}
         </p>
 
         <div className="field">
