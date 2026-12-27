@@ -277,6 +277,13 @@ body.avplay-active .player-backdrop {
   box-shadow: 0 0 0 3px var(--player-focus);
 }
 
+/* In the bright middle of the picture: a dark line keeps the ring apart from the button */
+.player-overlay .player-play-btn:focus,
+.player-overlay .player-play-btn.is-focused {
+  border-color: var(--player-focus-gap);
+  box-shadow: 0 0 0 5px var(--player-focus);
+}
+
 /* The seek bar shows focus on its handle */
 .player-overlay .player-seek:focus,
 .player-overlay .player-seek.is-focused {

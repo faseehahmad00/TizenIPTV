@@ -345,6 +345,7 @@
   --player-chip-border: rgba(255, 255, 255, 0.28);
   --player-badge-bg: rgba(0, 0, 0, 0.65);
   --player-focus: #ffd166;
+  --player-focus-gap: rgba(0, 0, 0, 0.65);
 }
 
 /* Player accents follow the theme, but must stay readable over video on Light */
