@@ -174,6 +174,9 @@ export function CatalogProvider({ client, children, enabled }) {
     };
   }, [client, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // After logging out or changing the login, nothing may arrive for the old one
+  useEffect(() => () => client?.cancel(), [client]);
+
   const loadCategory = useCallback(
     async (section, categoryId) => {
       if (!client) return [];

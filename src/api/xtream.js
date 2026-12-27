@@ -22,41 +22,40 @@ const LIST_TIMEOUT_MS = 60 * 1000;
  * GET that gives up when nothing arrives for `timeoutMs`. Not fetch: Chromium 63 cannot
  * cancel one, and a stuck request holds up the next one to the same address.
  * The browser's error text is not passed on: it can contain the address with the login in it.
+ * While it runs, the request is in `open`. Aborted from there, it ends without a result or error.
  */
-function get(url, headers, timeoutMs) {
+function get(url, headers, timeoutMs, open) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let timer = null;
-    const fail = (message) => {
-      clearTimeout(timer);
-      reject(new Error(message));
-    };
     const wait = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        fail('The server did not answer in time');
+        reject(new Error('The server did not answer in time'));
         xhr.abort();
       }, timeoutMs);
     };
     xhr.onprogress = wait;
-    xhr.onerror = () => fail('Could not connect to the server');
-    xhr.onload = () => {
+    xhr.onload = () => resolve(xhr);
+    xhr.onerror = () => reject(new Error('Could not connect to the server'));
+    xhr.onloadend = () => {
       clearTimeout(timer);
-      resolve(xhr);
+      open.delete(xhr);
     };
     try {
       xhr.open('GET', url);
       Object.keys(headers).forEach((name) => xhr.setRequestHeader(name, headers[name]));
       xhr.overrideMimeType('application/json; charset=utf-8');
       xhr.send();
+      open.add(xhr);
       wait();
     } catch (_) {
-      fail('Could not connect to the server'); // not a valid address
+      xhr.onerror(); // not a valid address
     }
   });
 }
 
-async function request(server, username, password, params = {}, timeoutMs = LIST_TIMEOUT_MS) {
+async function request(server, username, password, params, timeoutMs, open = new Set()) {
   const base = normalizeServerUrl(server);
   const query = new URLSearchParams({
     username,
@@ -74,7 +73,7 @@ async function request(server, username, password, params = {}, timeoutMs = LIST
     url = `/xtream-proxy${pathAndQuery}`;
   }
 
-  const res = await get(url, headers, timeoutMs);
+  const res = await get(url, headers, timeoutMs, open);
   if (res.status < 200 || res.status > 299) {
     if (res.status === 401 || res.status === 403) {
       throw authError(`The server refused this login (HTTP ${res.status})`);
@@ -120,12 +119,16 @@ export function createXtreamClient(session) {
   const { server, username, password } = session;
   const base = normalizeServerUrl(server);
 
-  const api = (params) => request(server, username, password, params);
+  const open = new Set();
+  const api = (params) => request(server, username, password, params, LIST_TIMEOUT_MS, open);
 
   return {
     server: base,
     username,
     password,
+
+    /** Stops everything that is still loading, for when this login is no longer used */
+    cancel: () => open.forEach((xhr) => xhr.abort()),
 
     getLiveCategories: () => api({ action: 'get_live_categories' }),
     getLiveStreams: (categoryId) =>
