@@ -53,8 +53,7 @@ img {
   max-width: 100%;
 }
 
-*:focus,
-*:focus-visible {
+*:focus {
   outline: none !important;
 }
 
