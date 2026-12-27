@@ -11,7 +11,30 @@ function authError(message) {
   return err;
 }
 
-async function request(server, username, password, params = {}) {
+/**
+ * Time to wait for an answer. The browser's own limit is minutes, which would leave the app
+ * on its loader. Some panels need a while to put a full list together.
+ */
+const LOGIN_TIMEOUT_MS = 20 * 1000;
+const LIST_TIMEOUT_MS = 60 * 1000;
+
+/**
+ * fetch with a time limit. Chromium 63 has no AbortController, so a late answer is just ignored.
+ * The browser's error text is not passed on: it can contain the address with the login in it.
+ */
+function fetchInTime(url, options, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('The server did not answer in time')),
+      timeoutMs
+    );
+    fetch(url, options)
+      .then(resolve, () => reject(new Error('Could not connect to the server')))
+      .then(() => clearTimeout(timer));
+  });
+}
+
+async function request(server, username, password, params = {}, timeoutMs = LIST_TIMEOUT_MS) {
   const base = normalizeServerUrl(server);
   const query = new URLSearchParams({
     username,
@@ -29,25 +52,30 @@ async function request(server, username, password, params = {}) {
     url = `/xtream-proxy${pathAndQuery}`;
   }
 
-  const res = await fetch(url, { headers });
+  const res = await fetchInTime(url, { headers }, timeoutMs);
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) throw authError(`HTTP ${res.status}`);
     throw new Error(`HTTP ${res.status}`);
   }
-  return res.json();
+  try {
+    return await res.json();
+  } catch (_) {
+    throw new Error('Invalid response from server');
+  }
 }
 
 export async function authenticate(server, username, password) {
-  const data = await request(server, username, password);
+  const data = await request(server, username, password, {}, LOGIN_TIMEOUT_MS);
   if (!data || !data.user_info) {
     throw new Error('Invalid response from server');
   }
-  const status = (data.user_info.auth || data.user_info.status || '').toString();
-  if (status === '0' || status.toLowerCase() === 'disabled') {
-    throw authError('Account disabled or invalid credentials');
-  }
-  if (data.user_info.auth === 0) {
+  const { auth, status } = data.user_info;
+  if (auth === false || String(auth) === '0') {
     throw authError('Invalid username or password');
+  }
+  // These accounts can still sign in, but nothing would play
+  if (/^(expired|banned|disabled)$/i.test(status || '')) {
+    throw authError(`Your provider says this account is ${status.toLowerCase()}`);
   }
   return data;
 }
