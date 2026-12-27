@@ -99,9 +99,9 @@ function AuthedApp({
   const [resumeTick, setResumeTick] = useState(0);
   const [exitConfirm, setExitConfirm] = useState(initialExitConfirm);
 
-  /** What was highlighted before the player / exit dialog opened */
+  /** What was highlighted before the player opened */
   const playerFocusRef = useRef(null);
-  const exitFocusRef = useRef(null);
+  const focusTimerRef = useRef(0);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   const screen = pages[pages.length - 1].name;
@@ -110,12 +110,21 @@ function AuthedApp({
   const exitConfirmRef = useRef(exitConfirm);
   exitConfirmRef.current = exitConfirm;
 
-  /** Shows the last of these pages, with the highlight on the item it was left on */
-  const showPages = useCallback((open) => {
-    setPages(open);
-    setExitConfirm(false);
-    setTimeout(() => restoreFocus(open[open.length - 1].focus), 50);
+  /** Sets the highlight once the page is there. When keys follow quickly only the last one counts */
+  const focusLater = useCallback((setFocus) => {
+    clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(setFocus, 50);
   }, []);
+
+  /** Shows the last of these pages, with the highlight on the item it was left on */
+  const showPages = useCallback(
+    (open) => {
+      setPages(open);
+      setExitConfirm(false);
+      focusLater(() => restoreFocus(open[open.length - 1].focus));
+    },
+    [focusLater]
+  );
 
   const navigateTo = useCallback(
     (name, item) => {
@@ -137,10 +146,7 @@ function AuthedApp({
     [showPages]
   );
 
-  const closeExitConfirm = useCallback(() => {
-    setExitConfirm(false);
-    setTimeout(() => restoreFocus(exitFocusRef.current), 40);
-  }, []);
+  const closeExitConfirm = useCallback(() => showPages(pagesRef.current), [showPages]);
 
   const goBack = useCallback(() => {
     if (exitConfirmRef.current) {
@@ -148,14 +154,14 @@ function AuthedApp({
       return;
     }
 
-    const open = pagesRef.current.slice(0, -1);
-    if (open.length) {
-      showPages(open);
+    const open = pagesRef.current;
+    if (open.length > 1) {
+      showPages(open.slice(0, -1));
       return;
     }
 
     // Home: ask before leaving the app
-    exitFocusRef.current = withFocus(pagesRef.current)[0].focus;
+    setPages(withFocus(open));
     setExitConfirm(true);
   }, [closeExitConfirm, showPages]);
 
@@ -420,11 +426,11 @@ function AuthedApp({
           onClose={() => {
             setPlayerItem(null);
             setResumeTick((t) => t + 1);
-            setTimeout(() => {
+            focusLater(() => {
               // Movies: land on "Continue playing", which may have just appeared
               if (screenRef.current === 'movieDetail') focusSelector('[data-detail-play="true"]');
               else restoreFocus(playerFocusRef.current);
-            }, 50);
+            });
           }}
           onSwitchEpisode={handleSwitchEpisode}
           onSwitchChannel={handleSwitchChannel}
