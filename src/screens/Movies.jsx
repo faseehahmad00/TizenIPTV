@@ -128,6 +128,7 @@ export default function Movies({ onBack, onOpenMovie }) {
               onChange={(e) => {
                 setQuery(e.target.value);
                 setVisibleCount(BATCH);
+                if (gridRef.current) gridRef.current.scrollTop = 0; // show the first results
               }}
             />
             <IconButton icon="refresh" label="Refresh" onClick={handleRefresh} />
