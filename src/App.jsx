@@ -22,6 +22,7 @@ import { getSession } from './storage/session';
 import {
   bindRemoteKeys,
   captureFocus,
+  ensureFocus,
   focusDefault,
   focusSelector,
   KEY,
@@ -31,14 +32,17 @@ import {
 import { CatalogProvider, useCatalog } from './catalog/CatalogContext';
 import { registerWatching } from './storage/checkpoints';
 
-function snapshotNav(screen, movieItem, seriesItem, detailReturn) {
-  return {
-    screen,
-    movieItem,
-    seriesItem,
-    detailReturn,
-    focus: captureFocus(),
-  };
+let lastPageId = 0;
+
+function newPage(name, item) {
+  lastPageId += 1;
+  return { id: lastPageId, name, item, focus: null };
+}
+
+/** The open pages, after noting what is highlighted on the one on screen */
+function withFocus(pages) {
+  const focus = captureFocus();
+  return pages.map((p, i) => (i === pages.length - 1 ? { ...p, focus } : p));
 }
 
 const COLOR_KEY_SCREENS = {
@@ -85,61 +89,51 @@ function AuthedApp({
   initialExitConfirm = false,
 }) {
   const catalog = useCatalog();
-  const [screen, setScreen] = useState('home');
-  const [seriesItem, setSeriesItem] = useState(null);
-  const [movieItem, setMovieItem] = useState(null);
+  /**
+   * Open pages, oldest first; the last one is on screen. The others stay mounted but hidden,
+   * so Back finds them as they were left: same category, scroll position and highlight.
+   */
+  const [pages, setPages] = useState(() => [newPage('home')]);
   const [playerItem, setPlayerItem] = useState(null);
-  /** Where list is parked under detail: 'movies' | 'series' | 'continue' | 'search' | 'favorites' */
-  const [detailReturn, setDetailReturn] = useState('movies');
   const [resumeTick, setResumeTick] = useState(0);
   const [exitConfirm, setExitConfirm] = useState(initialExitConfirm);
 
-  const historyRef = useRef([]);
   /** What was highlighted before the player / exit dialog opened */
   const playerFocusRef = useRef(null);
   const exitFocusRef = useRef(null);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const screen = pages[pages.length - 1].name;
   const screenRef = useRef(screen);
   screenRef.current = screen;
-  const detailReturnRef = useRef(detailReturn);
-  detailReturnRef.current = detailReturn;
-  const movieItemRef = useRef(movieItem);
-  movieItemRef.current = movieItem;
-  const seriesItemRef = useRef(seriesItem);
-  seriesItemRef.current = seriesItem;
   const exitConfirmRef = useRef(exitConfirm);
   exitConfirmRef.current = exitConfirm;
 
-  const applySnapshot = useCallback((snap) => {
-    setScreen(snap.screen || 'home');
-    setMovieItem(snap.movieItem || null);
-    setSeriesItem(snap.seriesItem || null);
-    setDetailReturn(snap.detailReturn || 'movies');
-    setTimeout(() => restoreFocus(snap.focus), 50);
+  /** Shows the last of these pages, with the highlight on the item it was left on */
+  const showPages = useCallback((open) => {
+    setPages(open);
+    setExitConfirm(false);
+    setTimeout(() => restoreFocus(open[open.length - 1].focus), 50);
   }, []);
 
   const navigateTo = useCallback(
-    (nextScreen, opts = {}) => {
-      const current = snapshotNav(
-        screenRef.current,
-        movieItemRef.current,
-        seriesItemRef.current,
-        detailReturnRef.current
-      );
-      // Don't push duplicate if already there
-      if (current.screen !== nextScreen || opts.forcePush) {
-        historyRef.current.push(current);
-      }
-
-      if (opts.detailReturn != null) setDetailReturn(opts.detailReturn);
-      if (opts.movieItem !== undefined) setMovieItem(opts.movieItem);
-      if (opts.seriesItem !== undefined) setSeriesItem(opts.seriesItem);
-      if (opts.clearMovie) setMovieItem(null);
-      if (opts.clearSeries) setSeriesItem(null);
-      setScreen(nextScreen);
-      setExitConfirm(false);
-      setTimeout(() => focusDefault(), 50);
+    (name, item) => {
+      const open = withFocus(pagesRef.current).filter((p) => p.name !== name);
+      showPages(open.concat(newPage(name, item)));
     },
-    []
+    [showPages]
+  );
+
+  /**
+   * The color keys jump between main pages, so Back goes Home from there. A list that is
+   * still open under a movie or series comes back as it was left.
+   */
+  const jumpTo = useCallback(
+    (name) => {
+      const open = withFocus(pagesRef.current);
+      showPages([open[0], open.find((p) => p.name === name) || newPage(name)]);
+    },
+    [showPages]
   );
 
   const closeExitConfirm = useCallback(() => {
@@ -153,23 +147,16 @@ function AuthedApp({
       return;
     }
 
-    const prev = historyRef.current.pop();
-    if (prev) {
-      applySnapshot(prev);
+    const open = pagesRef.current.slice(0, -1);
+    if (open.length) {
+      showPages(open);
       return;
     }
 
-    // No history — ask before leaving the app
-    if (screenRef.current !== 'home') {
-      setMovieItem(null);
-      setSeriesItem(null);
-      setScreen('home');
-      setTimeout(() => focusDefault(), 50);
-      return;
-    }
+    // Home: ask before leaving the app
     exitFocusRef.current = captureFocus();
     setExitConfirm(true);
-  }, [applySnapshot, closeExitConfirm]);
+  }, [closeExitConfirm, showPages]);
 
   const loadingCatalog = !catalog.ready || catalog.prefetching;
 
@@ -181,14 +168,10 @@ function AuthedApp({
         const target = COLOR_KEY_SCREENS[code];
         // Not while loading, and never throw away a half-typed login
         if (!target || loadingCatalog || screenRef.current === 'editLogin') return;
-        if (screenRef.current === target) return;
-        navigateTo(target);
-        // These jump between main pages, so Back goes Home. Keeping every page visited
-        // would also mean pressing Back once for each color key ever pressed.
-        historyRef.current.length = 1;
+        if (screenRef.current !== target) jumpTo(target);
       },
     });
-  }, [playerItem, exitConfirm, loadingCatalog, goBack, navigateTo]);
+  }, [playerItem, exitConfirm, loadingCatalog, goBack, jumpTo]);
 
   const startPlayback = useCallback((item) => {
     try {
@@ -246,10 +229,10 @@ function AuthedApp({
     [startPlayback]
   );
 
-  // First page after the catalog has loaded
+  // First page after the catalog has loaded, unless the exit dialog is open over it
   useEffect(() => {
     if (loadingCatalog) return undefined;
-    const t = setTimeout(() => focusDefault(), 40);
+    const t = setTimeout(() => ensureFocus(), 40);
     return () => clearTimeout(t);
   }, [loadingCatalog]);
 
@@ -259,8 +242,9 @@ function AuthedApp({
     }
   }, [loadingCatalog, catalog.prefetchError]);
 
+  // The key keeps the dialog, and the button highlighted in it, when loading ends behind it
   const exitDialog = exitConfirm ? (
-    <ExitConfirm onCancel={closeExitConfirm} onConfirm={exitApp} />
+    <ExitConfirm key="exit" onCancel={closeExitConfirm} onConfirm={exitApp} />
   ) : null;
 
   if (loadingCatalog) {
@@ -301,141 +285,103 @@ function AuthedApp({
     );
   }
 
+  /** render(item, active) for a page that is open, hidden unless it is the one on screen */
+  const page = (name, render) => {
+    const open = pages.find((p) => p.name === name);
+    const active = name === screen;
+    if (!open) return null;
+    return (
+      <div key={open.id} className={active ? 'screen-host' : 'screen-parked'}>
+        {render(open.item, active)}
+      </div>
+    );
+  };
+
   return (
     <>
-      {screen === 'home' ? (
-        <Home session={session} onNavigate={(s) => navigateTo(s)} />
-      ) : null}
+      {page('home', () => (
+        <Home session={session} onNavigate={(name) => navigateTo(name)} />
+      ))}
 
-      {screen === 'live' ? (
+      {page('live', () => (
         <Live client={client} onBack={goBack} onPlay={handlePlay} />
-      ) : null}
+      ))}
 
-      {screen === 'continue' ||
-      ((screen === 'movieDetail' || screen === 'seriesDetail') && detailReturn === 'continue') ? (
-        <div className={screen === 'continue' ? 'screen-host' : 'screen-parked'}>
-          <ContinueWatching
-            active={screen === 'continue'}
-            resumeTick={resumeTick}
-            onBack={goBack}
-            onOpenItem={(c) => {
-              if (c.type === 'movie') {
-                navigateTo('movieDetail', {
-                  detailReturn: 'continue',
-                  movieItem: {
-                    stream_id: c.id,
-                    name: c.title,
-                    stream_icon: c.poster,
-                    cover: c.poster,
-                  },
-                  clearSeries: true,
-                });
-                return;
-              }
-              if (c.type === 'episode' && c.seriesId) {
-                const seriesName =
-                  c.seriesTitle || String(c.title || '').split(' · ')[0] || 'Series';
-                navigateTo('seriesDetail', {
-                  detailReturn: 'continue',
-                  seriesItem: {
-                    series_id: c.seriesId,
-                    name: seriesName,
-                    cover: c.poster,
-                    resumeEpisode: { id: c.id, extra: c.extra || '' },
-                  },
-                  clearMovie: true,
-                });
-              }
-            }}
-          />
-        </div>
-      ) : null}
-
-      {screen === 'movies' || (screen === 'movieDetail' && detailReturn === 'movies') ? (
-        <div className={screen === 'movies' ? 'screen-host' : 'screen-parked'}>
-          <Movies
-            onBack={goBack}
-            onOpenMovie={(m) => {
+      {page('continue', (_, active) => (
+        <ContinueWatching
+          active={active}
+          resumeTick={resumeTick}
+          onBack={goBack}
+          onOpenItem={(c) => {
+            if (c.type === 'movie') {
               navigateTo('movieDetail', {
-                detailReturn: 'movies',
-                movieItem: m,
-                clearSeries: true,
+                stream_id: c.id,
+                name: c.title,
+                stream_icon: c.poster,
+                cover: c.poster,
               });
-            }}
-          />
-        </div>
-      ) : null}
+              return;
+            }
+            if (c.type === 'episode' && c.seriesId) {
+              navigateTo('seriesDetail', {
+                series_id: c.seriesId,
+                name: c.seriesTitle || String(c.title || '').split(' · ')[0] || 'Series',
+                cover: c.poster,
+                resumeEpisode: { id: c.id, extra: c.extra || '' },
+              });
+            }
+          }}
+        />
+      ))}
 
-      {screen === 'movieDetail' && movieItem ? (
+      {page('movies', () => (
+        <Movies onBack={goBack} onOpenMovie={(m) => navigateTo('movieDetail', m)} />
+      ))}
+
+      {page('movieDetail', (movie) => (
         <MovieDetail
           client={client}
-          movie={movieItem}
+          movie={movie}
           resumeTick={resumeTick}
           onBack={goBack}
           onPlay={handlePlay}
         />
-      ) : null}
+      ))}
 
-      {screen === 'series' || (screen === 'seriesDetail' && detailReturn === 'series') ? (
-        <div className={screen === 'series' ? 'screen-host' : 'screen-parked'}>
-          <Series
-            onBack={goBack}
-            onOpenSeries={(s) => {
-              navigateTo('seriesDetail', {
-                detailReturn: 'series',
-                seriesItem: s,
-                clearMovie: true,
-              });
-            }}
-          />
-        </div>
-      ) : null}
+      {page('series', () => (
+        <Series onBack={goBack} onOpenSeries={(s) => navigateTo('seriesDetail', s)} />
+      ))}
 
-      {screen === 'seriesDetail' && seriesItem ? (
+      {page('seriesDetail', (series) => (
         <SeriesDetail
           client={client}
-          series={seriesItem}
+          series={series}
           resumeTick={resumeTick}
           onBack={goBack}
           onPlay={handlePlay}
         />
-      ) : null}
+      ))}
 
-      {screen === 'search' || (screen === 'seriesDetail' && detailReturn === 'search') ? (
-        <div className={screen === 'search' ? 'screen-host' : 'screen-parked'}>
-          <Search
-            client={client}
-            onBack={goBack}
-            onPlay={handlePlay}
-            onOpenSeries={(s) => {
-              navigateTo('seriesDetail', {
-                detailReturn: 'search',
-                seriesItem: s,
-                clearMovie: true,
-              });
-            }}
-          />
-        </div>
-      ) : null}
+      {page('search', () => (
+        <Search
+          client={client}
+          onBack={goBack}
+          onPlay={handlePlay}
+          onOpenSeries={(s) => navigateTo('seriesDetail', s)}
+        />
+      ))}
 
-      {screen === 'favorites' || (screen === 'seriesDetail' && detailReturn === 'favorites') ? (
-        <div className={screen === 'favorites' ? 'screen-host' : 'screen-parked'}>
-          <Favorites
-            client={client}
-            onBack={goBack}
-            onPlay={handlePlay}
-            onOpenSeries={(s) => {
-              navigateTo('seriesDetail', {
-                detailReturn: 'favorites',
-                seriesItem: s,
-                clearMovie: true,
-              });
-            }}
-          />
-        </div>
-      ) : null}
+      {page('favorites', (_, active) => (
+        <Favorites
+          client={client}
+          active={active}
+          onBack={goBack}
+          onPlay={handlePlay}
+          onOpenSeries={(s) => navigateTo('seriesDetail', s)}
+        />
+      ))}
 
-      {screen === 'settings' ? (
+      {page('settings', () => (
         <Settings
           session={session}
           onBack={goBack}
@@ -444,13 +390,17 @@ function AuthedApp({
           onPlaybackTest={() => navigateTo('playbackTest')}
           onLogout={onLogout}
         />
-      ) : null}
+      ))}
 
-      {screen === 'themes' ? <Themes onBack={goBack} /> : null}
+      {page('themes', () => (
+        <Themes onBack={goBack} />
+      ))}
 
-      {screen === 'playbackTest' ? <PlaybackTest client={client} onBack={goBack} /> : null}
+      {page('playbackTest', () => (
+        <PlaybackTest client={client} onBack={goBack} />
+      ))}
 
-      {screen === 'editLogin' ? (
+      {page('editLogin', () => (
         <Login
           editing
           initial={session}
@@ -460,7 +410,7 @@ function AuthedApp({
             goBack();
           }}
         />
-      ) : null}
+      ))}
 
       {playerItem ? (
         <Player

@@ -77,10 +77,9 @@ const REVEAL_MARGIN = 12;
 
 function isVisible(el) {
   if (!el) return false;
-  const style = window.getComputedStyle(el);
-  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  // Size first: it is the cheap way to skip the items of pages hidden behind this one
   const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0;
+  return rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).visibility !== 'hidden';
 }
 
 function topHandler() {
@@ -314,10 +313,13 @@ export function focusCardAt(listRef, index) {
   }, 40);
 }
 
+/**
+ * Highlights the first visible match. Without one the highlight stays where it is: a page
+ * that finishes loading behind the player or another page must not move it.
+ */
 export function focusSelector(selector, root = activeRoot()) {
-  const el = root.querySelector(selector);
-  if (el && isVisible(el)) return focusEl(el);
-  return focusDefault(root);
+  const el = getFocusables(root).find((i) => i.matches(selector));
+  return el ? focusEl(el) : ensureFocus(root);
 }
 
 function handleBack(source, e) {
