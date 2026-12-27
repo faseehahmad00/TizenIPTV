@@ -28,6 +28,12 @@ let lastNavAt = 0;
 let lastNavKey = 0;
 /** Longer cooldown — Tizen remotes often double-fire arrow keys */
 const NAV_COOLDOWN_MS = 280;
+/** Some TVs report one Back press as both keydown and tizenhwkey */
+const BACK_DEDUPE_MS = 250;
+let lastBackAt = 0;
+let lastBackSource = '';
+/** Room kept around a focused item at the edge of a scroll area, for its ring */
+const REVEAL_MARGIN = 12;
 
 function isVisible(el) {
   if (!el) return false;
@@ -37,7 +43,43 @@ function isVisible(el) {
   return rect.width > 0 && rect.height > 0;
 }
 
-export function getFocusables(root = document) {
+function topHandler() {
+  return handlerStack[handlerStack.length - 1] || null;
+}
+
+/** Area the remote currently controls: an open dialog or the player, else the page */
+function activeRoot() {
+  const root = topHandler()?.root;
+  return (typeof root === 'function' ? root() : root) || document;
+}
+
+function reveal(el) {
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const style = window.getComputedStyle(p);
+    const scrollY = /auto|scroll/.test(style.overflowY) && p.scrollHeight > p.clientHeight;
+    const scrollX = /auto|scroll/.test(style.overflowX) && p.scrollWidth > p.clientWidth;
+    if (!scrollY && !scrollX) continue;
+    const a = el.getBoundingClientRect();
+    const b = p.getBoundingClientRect();
+    if (scrollY) {
+      if (a.top < b.top + REVEAL_MARGIN) p.scrollTop -= b.top + REVEAL_MARGIN - a.top;
+      else if (a.bottom > b.bottom - REVEAL_MARGIN) p.scrollTop += a.bottom - b.bottom + REVEAL_MARGIN;
+    }
+    if (scrollX) {
+      if (a.left < b.left + REVEAL_MARGIN) p.scrollLeft -= b.left + REVEAL_MARGIN - a.left;
+      else if (a.right > b.right - REVEAL_MARGIN) p.scrollLeft += a.right - b.right + REVEAL_MARGIN;
+    }
+  }
+}
+
+function focusEl(el) {
+  el.focus();
+  reveal(el);
+  return el;
+}
+
+export function getFocusables(root = activeRoot()) {
   return Array.from(root.querySelectorAll('[data-focusable="true"]')).filter(
     (el) => !el.hasAttribute('disabled') && isVisible(el)
   );
@@ -131,38 +173,29 @@ function moveFocusInPosterGrid(dir, current) {
   if (nextIdx < 0 || nextIdx >= items.length) return current;
   const best = items[nextIdx];
   if (!best || best === current) return current;
-  best.focus();
-  best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return best;
+  return focusEl(best);
 }
 
 /**
- * Left/right inside a [data-focus-row] steps through that row and stops at its ends.
- * Distance scoring alone can jump to a button in the row below.
+ * Left/right inside a [data-focus-row] or .row-scroll steps through that row and stops
+ * at its ends. Distance scoring alone can jump to a button in the row below.
  */
 function moveFocusInRow(dir, current) {
   if (dir !== 'left' && dir !== 'right') return undefined;
-  const row = current.closest?.('[data-focus-row]');
+  const row = current.closest?.('[data-focus-row], .row-scroll');
   if (!row) return undefined;
   const items = getFocusables(row);
-  const next = items[items.indexOf(current) + (dir === 'left' ? -1 : 1)];
-  if (!next) return current;
-  next.focus();
-  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return next;
+  const next = items[items.indexOf(current) + (dir === 'right' ? 1 : -1)];
+  return next ? focusEl(next) : current;
 }
 
-export function moveFocus(dir, root = document) {
+export function moveFocus(dir, root = activeRoot()) {
   const items = getFocusables(root);
   if (!items.length) return null;
 
   const active = document.activeElement;
-  let current = items.includes(active) ? active : null;
-  if (!current) {
-    current = items[0];
-    current.focus();
-    return current;
-  }
+  const current = items.includes(active) ? active : null;
+  if (!current) return focusDefault(root);
 
   const rowResult = moveFocusInRow(dir, current);
   if (rowResult !== undefined) return rowResult;
@@ -184,33 +217,74 @@ export function moveFocus(dir, root = document) {
     }
   }
 
-  if (best) {
-    best.focus();
-    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
+  if (best) focusEl(best);
   return best;
 }
 
-export function focusFirst(root = document) {
+export function focusFirst(root = activeRoot()) {
   const items = getFocusables(root);
-  if (items[0]) {
-    items[0].focus();
-    return items[0];
-  }
-  return null;
+  return items[0] ? focusEl(items[0]) : null;
 }
 
-export function focusSelector(selector, root = document) {
-  const el = (root || document).querySelector(selector);
-  if (el && isVisible(el)) {
-    el.focus();
-    return el;
-  }
-  return focusFirst(root);
+/**
+ * Starting highlight for a page: the element marked data-autofocus, else the first
+ * item in the content. Header icons and destructive buttons only as a last resort.
+ */
+export function focusDefault(root = activeRoot()) {
+  const items = getFocusables(root);
+  const el =
+    items.find((i) => i.getAttribute('data-autofocus') === 'true') ||
+    items.find((i) => !i.closest('header') && !i.classList.contains('danger')) ||
+    items[0];
+  return el ? focusEl(el) : null;
 }
 
-function topHandler() {
-  return handlerStack[handlerStack.length - 1] || null;
+/** Keep the current highlight if it is still usable, else pick the default */
+export function ensureFocus(root = activeRoot()) {
+  const active = document.activeElement;
+  if (getFocusables(root).includes(active)) return active;
+  return focusDefault(root);
+}
+
+/** Remember the highlighted item so Back can return to it */
+export function captureFocus() {
+  const el = document.activeElement;
+  if (!el || el.getAttribute('data-focusable') !== 'true') return null;
+  return { el, key: el.getAttribute('data-focus-key') };
+}
+
+export function restoreFocus(saved, root = activeRoot()) {
+  const items = getFocusables(root);
+  const el =
+    saved &&
+    (items.find((i) => i === saved.el) ||
+      (saved.key && items.find((i) => i.getAttribute('data-focus-key') === saved.key)));
+  return el ? focusEl(el) : focusDefault(root);
+}
+
+/** After a card is removed: highlight the one that took its place */
+export function focusCardAt(listRef, index) {
+  setTimeout(() => {
+    const cards = listRef.current ? getFocusables(listRef.current).filter((i) => i.classList.contains('poster-card')) : [];
+    const el = cards[Math.min(index, cards.length - 1)];
+    if (el) focusEl(el);
+    else focusDefault();
+  }, 40);
+}
+
+export function focusSelector(selector, root = activeRoot()) {
+  const el = root.querySelector(selector);
+  if (el && isVisible(el)) return focusEl(el);
+  return focusDefault(root);
+}
+
+function handleBack(source, e) {
+  const now = Date.now();
+  if (source !== lastBackSource && now - lastBackAt < BACK_DEDUPE_MS) return;
+  lastBackAt = now;
+  lastBackSource = source;
+  const cfg = topHandler();
+  if (cfg && cfg.onBack) cfg.onBack(e);
 }
 
 function onDocumentKeyDown(e) {
@@ -220,7 +294,6 @@ function onDocumentKeyDown(e) {
   const cfg = topHandler();
   if (!cfg) return;
 
-  const root = cfg.root;
   const isArrow =
     code === KEY.LEFT || code === KEY.RIGHT || code === KEY.UP || code === KEY.DOWN;
 
@@ -240,7 +313,7 @@ function onDocumentKeyDown(e) {
     const dir =
       code === KEY.LEFT ? 'left' : code === KEY.RIGHT ? 'right' : code === KEY.UP ? 'up' : 'down';
     if (cfg.onArrow && cfg.onArrow(dir, e) === true) return;
-    moveFocus(dir, root);
+    moveFocus(dir);
     return;
   }
 
@@ -260,7 +333,7 @@ function onDocumentKeyDown(e) {
     e.preventDefault();
     e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-    if (cfg.onBack) cfg.onBack(e);
+    handleBack('keydown', e);
   } else if (
     code === KEY.PLAY ||
     code === KEY.PAUSE ||
@@ -282,8 +355,7 @@ function onTizenHwKey(e) {
   } catch (_) {
     /* ignore */
   }
-  const cfg = topHandler();
-  if (cfg && cfg.onBack) cfg.onBack(e);
+  handleBack('hwkey', e);
 }
 
 function ensureListener() {

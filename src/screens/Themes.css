@@ -23,12 +23,6 @@
   border-color: var(--accent);
 }
 
-.theme-option:focus,
-.theme-option.is-focused {
-  border-color: var(--focus);
-  transform: scale(1.03);
-}
-
 .theme-swatch {
   display: flex;
   flex-wrap: wrap;

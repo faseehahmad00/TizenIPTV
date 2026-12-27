@@ -1,4 +1,5 @@
 import { storageKey, removeStorageKey } from './keys';
+import { clearAllCheckpoints } from './checkpoints';
 
 const SESSION_KEY = storageKey('session');
 
@@ -32,6 +33,7 @@ export function clearSession() {
 export function clearAllUserData() {
   clearSession();
   removeStorageKey('favorites');
+  clearAllCheckpoints(); // also drops the in-memory copy
   removeStorageKey('checkpoints');
   removeStorageKey('search_recent');
   removeStorageKey('history');

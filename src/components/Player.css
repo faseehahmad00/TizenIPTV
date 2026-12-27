@@ -122,14 +122,6 @@
   align-items: center;
   justify-content: center;
   box-shadow: 0 10px 28px var(--shadow);
-  transition: transform 0.12s ease;
-}
-
-.player-play-btn:focus,
-.player-play-btn.is-focused {
-  outline: none;
-  border-color: var(--player-focus);
-  transform: scale(1.06);
 }
 
 .player-bottom {
@@ -177,10 +169,6 @@
   background: transparent;
   cursor: pointer;
   margin: 0;
-}
-
-.player-seek:focus {
-  outline: none;
 }
 
 .player-seek::-webkit-slider-runnable-track {
@@ -244,7 +232,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.12s ease, background 0.12s ease;
 }
 
 .player-chip > * + * {
@@ -266,12 +253,21 @@
   opacity: 0.35;
 }
 
-.player-chip:focus,
-.player-chip.is-focused {
-  outline: none;
-  background: var(--player-chip-focus-bg);
-  border-color: var(--player-accent);
-  transform: scale(1.04);
+/* Player controls sit on the video, so their ring ignores the theme's focus color */
+.player-overlay .focusable:focus,
+.player-overlay .focusable.is-focused {
+  border-color: var(--player-focus);
+  box-shadow: 0 0 0 3px var(--player-focus);
+}
+
+/* The seek bar shows focus on its handle */
+.player-overlay .player-seek:focus,
+.player-overlay .player-seek.is-focused {
+  box-shadow: none;
+}
+
+.player-seek:focus::-webkit-slider-thumb {
+  border-color: var(--player-focus);
 }
 
 .player-live-row {

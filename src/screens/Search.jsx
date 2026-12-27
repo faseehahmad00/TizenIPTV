@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PosterCard } from '../components/PosterCard';
 import { toast } from '../components/Toast';
-import { focusFirst } from '../navigation/focus';
+import { focusDefault } from '../navigation/focus';
 import { getCheckpoint } from '../storage/checkpoints';
 import ScreenHeader from '../components/ScreenHeader';
 
@@ -51,7 +51,7 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
   const lastCommitted = useRef('');
 
   useEffect(() => {
-    focusFirst();
+    focusDefault();
   }, []);
 
   // Filter debounce (fast)
@@ -148,99 +148,99 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
         />
       </div>
 
-      {loading && !loaded ? <div className="loading">Building search index…</div> : null}
+      <div className="page-scroll">
+        {loading && !loaded ? <div className="loading">Building search index…</div> : null}
 
-      {!query.trim() && recent.length ? (
-        <section style={{ padding: '0 48px' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 12,
-            }}
-          >
-            <h2 style={{ fontSize: 28, margin: 0 }}>Recent searches</h2>
-            <button
-              type="button"
-              className="btn danger focusable"
-              data-focusable="true"
-              onClick={() => {
-                clearRecent();
-                setRecent([]);
-                lastCommitted.current = '';
-                toast('Recent searches cleared', 'success');
+        {!query.trim() && recent.length ? (
+          <section style={{ padding: '0 48px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 12,
               }}
             >
-              Clear recent
-            </button>
-          </div>
-          <div className="row-scroll">
-            {recent.map((r) => (
+              <h2 style={{ fontSize: 28, margin: 0 }}>Recent searches</h2>
               <button
-                key={r}
                 type="button"
-                className="btn focusable"
+                className="btn danger focusable"
                 data-focusable="true"
-                style={{ marginRight: 12 }}
-                onClick={() => setQuery(r)}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {debounced.length >= 2 && !hasResults && loaded ? (
-        <div className="empty">No results for “{debounced}”</div>
-      ) : null}
-
-      {results.live.length ? (
-        <section style={{ padding: '16px 48px' }}>
-          <h2 style={{ fontSize: 28, marginBottom: 12 }}>Live</h2>
-          <div className="grid grid-fixed grid-channels" style={{ maxHeight: 280 }}>
-            {results.live.map((s) => (
-              <PosterCard
-                key={`l-${s.stream_id}`}
-                channel
-                title={s.name}
-                image={s.stream_icon}
                 onClick={() => {
-                  commitRecentNow(debounced);
-                  onPlay({
-                    type: 'live',
-                    id: s.stream_id,
-                    title: s.name,
-                    poster: s.stream_icon,
-                    url: client.liveUrl(s.stream_id, 'ts'),
-                    urlList: client.liveUrlCandidates
-                      ? client.liveUrlCandidates(s.stream_id)
-                      : undefined,
-                    live: true,
-                  });
+                  clearRecent();
+                  setRecent([]);
+                  lastCommitted.current = '';
+                  toast('Recent searches cleared', 'success');
                 }}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
+              >
+                Clear recent
+              </button>
+            </div>
+            <div className="row-scroll">
+              {recent.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="btn focusable"
+                  data-focusable="true"
+                  style={{ marginRight: 12 }}
+                  onClick={() => setQuery(r)}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
-      {results.movies.length ? (
-        <section style={{ padding: '16px 48px' }}>
-          <h2 style={{ fontSize: 28, marginBottom: 12 }}>Movies</h2>
-          <div className="grid grid-fixed" style={{ maxHeight: 360 }}>
-            {results.movies.map((s) => (
-              <PosterCard
-                key={`m-${s.stream_id}`}
-                title={s.name}
-                image={s.stream_icon || s.cover}
-                onClick={() => {
-                  commitRecentNow(debounced);
-                  const ext = s.container_extension || 'mp4';
-                  const cp = getCheckpoint('movie', s.stream_id);
-                  onPlay(
-                    {
+        {debounced.length >= 2 && !hasResults && loaded ? (
+          <div className="empty">No results for “{debounced}”</div>
+        ) : null}
+
+        {results.live.length ? (
+          <section className="result-section">
+            <h2>Live</h2>
+            <div className="row-scroll">
+              {results.live.map((s) => (
+                <PosterCard
+                  key={`l-${s.stream_id}`}
+                  channel
+                  title={s.name}
+                  image={s.stream_icon}
+                  onClick={() => {
+                    commitRecentNow(debounced);
+                    onPlay({
+                      type: 'live',
+                      id: s.stream_id,
+                      title: s.name,
+                      poster: s.stream_icon,
+                      url: client.liveUrl(s.stream_id, 'ts'),
+                      urlList: client.liveUrlCandidates
+                        ? client.liveUrlCandidates(s.stream_id)
+                        : undefined,
+                      live: true,
+                    });
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {results.movies.length ? (
+          <section className="result-section">
+            <h2>Movies</h2>
+            <div className="row-scroll">
+              {results.movies.map((s) => (
+                <PosterCard
+                  key={`m-${s.stream_id}`}
+                  title={s.name}
+                  image={s.stream_icon || s.cover}
+                  onClick={() => {
+                    commitRecentNow(debounced);
+                    const ext = s.container_extension || 'mp4';
+                    const cp = getCheckpoint('movie', s.stream_id);
+                    onPlay({
                       type: 'movie',
                       id: s.stream_id,
                       title: s.name,
@@ -248,34 +248,34 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
                       url: client.movieUrl(s.stream_id, ext),
                       ext,
                       live: false,
-                    },
-                    cp?.position || 0
-                  );
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
+                      startAt: cp?.position || 0,
+                    });
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
-      {results.series.length ? (
-        <section style={{ padding: '16px 48px' }}>
-          <h2 style={{ fontSize: 28, marginBottom: 12 }}>Series</h2>
-          <div className="grid grid-fixed" style={{ maxHeight: 360 }}>
-            {results.series.map((s) => (
-              <PosterCard
-                key={`s-${s.series_id}`}
-                title={s.name}
-                image={s.cover}
-                onClick={() => {
-                  commitRecentNow(debounced);
-                  onOpenSeries(s);
-                }}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
+        {results.series.length ? (
+          <section className="result-section">
+            <h2>Series</h2>
+            <div className="row-scroll">
+              {results.series.map((s) => (
+                <PosterCard
+                  key={`s-${s.series_id}`}
+                  title={s.name}
+                  image={s.cover}
+                  onClick={() => {
+                    commitRecentNow(debounced);
+                    onOpenSeries(s);
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }

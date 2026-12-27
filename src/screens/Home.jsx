@@ -1,13 +1,7 @@
-import { useEffect } from 'react';
-import { focusSelector } from '../navigation/focus';
 import { IconButton } from '../components/Icons';
 import './Home.css';
 
 export default function Home({ session, onNavigate }) {
-  useEffect(() => {
-    setTimeout(() => focusSelector('[data-home-live="true"]'), 40);
-  }, []);
-
   const expiry = session?.userInfo?.exp_date
     ? new Date(Number(session.userInfo.exp_date) * 1000).toLocaleDateString()
     : null;
@@ -36,7 +30,8 @@ export default function Home({ session, onNavigate }) {
             type="button"
             className="home-hero live focusable"
             data-focusable="true"
-            data-home-live="true"
+            data-focus-key="home-live"
+            data-autofocus="true"
             onClick={() => onNavigate('live')}
           >
             <div className="home-hero-kicker">Watch now</div>
@@ -47,6 +42,7 @@ export default function Home({ session, onNavigate }) {
             type="button"
             className="home-hero movies focusable"
             data-focusable="true"
+            data-focus-key="home-movies"
             onClick={() => onNavigate('movies')}
           >
             <div className="home-hero-kicker">On demand</div>
@@ -60,6 +56,7 @@ export default function Home({ session, onNavigate }) {
             type="button"
             className="home-hero series focusable"
             data-focusable="true"
+            data-focus-key="home-series"
             onClick={() => onNavigate('series')}
           >
             <div className="home-hero-kicker">Binge</div>
@@ -70,6 +67,7 @@ export default function Home({ session, onNavigate }) {
             type="button"
             className="home-hero continue focusable"
             data-focusable="true"
+            data-focus-key="home-continue"
             onClick={() => onNavigate('continue')}
           >
             <div className="home-hero-kicker">Pick up</div>

@@ -3,6 +3,7 @@ import { ToastHost, toast } from './components/Toast';
 import Loader from './components/Loader';
 import Player from './components/Player';
 import ExitConfirm from './components/ExitConfirm';
+import ConnectionError from './components/ConnectionError';
 import Login from './screens/Login';
 import Home from './screens/Home';
 import Live from './screens/Live';
@@ -17,7 +18,13 @@ import Themes from './screens/Themes';
 import ContinueWatching from './screens/ContinueWatching';
 import { authenticate, createXtreamClient } from './api/xtream';
 import { getSession } from './storage/session';
-import { bindRemoteKeys, focusFirst } from './navigation/focus';
+import {
+  bindRemoteKeys,
+  captureFocus,
+  focusDefault,
+  focusSelector,
+  restoreFocus,
+} from './navigation/focus';
 import { CatalogProvider, useCatalog } from './catalog/CatalogContext';
 import { registerWatching } from './storage/checkpoints';
 
@@ -27,6 +34,7 @@ function snapshotNav(screen, movieItem, seriesItem, detailReturn) {
     movieItem,
     seriesItem,
     detailReturn,
+    focus: captureFocus(),
   };
 }
 
@@ -47,7 +55,13 @@ function exitApp() {
   }
 }
 
-function AuthedApp({ session, client, onSessionChange, onLogout }) {
+function AuthedApp({
+  session,
+  client,
+  onSessionChange,
+  onLogout,
+  initialExitConfirm = false,
+}) {
   const catalog = useCatalog();
   const [screen, setScreen] = useState('home');
   const [seriesItem, setSeriesItem] = useState(null);
@@ -56,9 +70,12 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
   /** Where list is parked under detail: 'movies' | 'series' | 'continue' | 'search' | 'favorites' */
   const [detailReturn, setDetailReturn] = useState('movies');
   const [resumeTick, setResumeTick] = useState(0);
-  const [exitConfirm, setExitConfirm] = useState(false);
+  const [exitConfirm, setExitConfirm] = useState(initialExitConfirm);
 
   const historyRef = useRef([]);
+  /** What was highlighted before the player / exit dialog opened */
+  const playerFocusRef = useRef(null);
+  const exitFocusRef = useRef(null);
   const screenRef = useRef(screen);
   screenRef.current = screen;
   const detailReturnRef = useRef(detailReturn);
@@ -75,7 +92,7 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
     setMovieItem(snap.movieItem || null);
     setSeriesItem(snap.seriesItem || null);
     setDetailReturn(snap.detailReturn || 'movies');
-    setTimeout(() => focusFirst(), 50);
+    setTimeout(() => restoreFocus(snap.focus), 50);
   }, []);
 
   const navigateTo = useCallback(
@@ -98,15 +115,19 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
       if (opts.clearSeries) setSeriesItem(null);
       setScreen(nextScreen);
       setExitConfirm(false);
-      setTimeout(() => focusFirst(), 50);
+      setTimeout(() => focusDefault(), 50);
     },
     []
   );
 
+  const closeExitConfirm = useCallback(() => {
+    setExitConfirm(false);
+    setTimeout(() => restoreFocus(exitFocusRef.current), 40);
+  }, []);
+
   const goBack = useCallback(() => {
     if (exitConfirmRef.current) {
-      setExitConfirm(false);
-      setTimeout(() => focusFirst(), 40);
+      closeExitConfirm();
       return;
     }
 
@@ -121,11 +142,12 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
       setMovieItem(null);
       setSeriesItem(null);
       setScreen('home');
-      setTimeout(() => focusFirst(), 50);
+      setTimeout(() => focusDefault(), 50);
       return;
     }
+    exitFocusRef.current = captureFocus();
     setExitConfirm(true);
-  }, [applySnapshot]);
+  }, [applySnapshot, closeExitConfirm]);
 
   useEffect(() => {
     if (playerItem || exitConfirm) return undefined;
@@ -162,6 +184,7 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
 
   const handlePlay = useCallback(
     (item) => {
+      playerFocusRef.current = captureFocus();
       startPlayback(item);
     },
     [startPlayback]
@@ -189,7 +212,19 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
     [startPlayback]
   );
 
-  if (!catalog.ready || catalog.prefetching) {
+  const loadingCatalog = !catalog.ready || catalog.prefetching;
+  // First page after the catalog has loaded
+  useEffect(() => {
+    if (loadingCatalog) return undefined;
+    const t = setTimeout(() => focusDefault(), 40);
+    return () => clearTimeout(t);
+  }, [loadingCatalog]);
+
+  const exitDialog = exitConfirm ? (
+    <ExitConfirm onCancel={closeExitConfirm} onConfirm={exitApp} />
+  ) : null;
+
+  if (loadingCatalog) {
     return (
       <>
         <Loader
@@ -222,6 +257,7 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
             </button>
           </div>
         ) : null}
+        {exitDialog}
       </>
     );
   }
@@ -266,6 +302,7 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
                     series_id: c.seriesId,
                     name: seriesName,
                     cover: c.poster,
+                    resumeEpisode: { id: c.id, extra: c.extra || '' },
                   },
                   clearMovie: true,
                 });
@@ -390,27 +427,25 @@ function AuthedApp({ session, client, onSessionChange, onLogout }) {
           onClose={() => {
             setPlayerItem(null);
             setResumeTick((t) => t + 1);
+            setTimeout(() => {
+              // Movies: land on "Continue playing", which may have just appeared
+              if (screenRef.current === 'movieDetail') focusSelector('[data-detail-play="true"]');
+              else restoreFocus(playerFocusRef.current);
+            }, 50);
           }}
           onSwitchEpisode={handleSwitchEpisode}
           onSwitchChannel={handleSwitchChannel}
         />
       ) : null}
 
-      {exitConfirm ? (
-        <ExitConfirm
-          onCancel={() => {
-            setExitConfirm(false);
-            setTimeout(() => focusFirst(), 40);
-          }}
-          onConfirm={exitApp}
-        />
-      ) : null}
+      {exitDialog}
     </>
   );
 }
 
 export default function App() {
   const [booting, setBooting] = useState(true);
+  const [connectError, setConnectError] = useState('');
   const [session, setSession] = useState(null);
   /** Saved login that did not sign in at startup: shown in the form to correct or retry */
   const [failedLogin, setFailedLogin] = useState(null);
@@ -423,35 +458,50 @@ export default function App() {
     [server, username, password]
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const saved = getSession();
-      if (!saved) {
-        if (!cancelled) setBooting(false);
-        return;
+  const connect = useCallback(async () => {
+    const saved = getSession();
+    setConnectError('');
+    if (!saved) {
+      setBooting(false);
+      return;
+    }
+    setBooting(true);
+    try {
+      const data = await authenticate(saved.server, saved.username, saved.password);
+      setSession({
+        ...saved,
+        userInfo: data.user_info || saved.userInfo,
+        serverInfo: data.server_info || saved.serverInfo,
+      });
+    } catch (e) {
+      if (e.isAuthError) {
+        // The server refused this login: show it in the form to correct
+        setFailedLogin(saved);
+        toast(`Could not sign in: ${e.message || 'unknown error'}. Check your login.`, 'error');
+      } else {
+        // Server or network problem: the saved login is still good
+        setConnectError(e.message || 'Connection failed');
       }
-      try {
-        const data = await authenticate(saved.server, saved.username, saved.password);
-        if (cancelled) return;
-        setSession({
-          ...saved,
-          userInfo: data.user_info || saved.userInfo,
-          serverInfo: data.server_info || saved.serverInfo,
-        });
-      } catch (e) {
-        if (!cancelled) {
-          setFailedLogin(saved);
-          toast(`Could not sign in: ${e.message || 'unknown error'}. Check your login.`, 'error');
-        }
-      } finally {
-        if (!cancelled) setBooting(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    } finally {
+      setBooting(false);
+    }
   }, []);
+
+  useEffect(() => {
+    connect();
+  }, [connect]);
+
+  // An exit dialog opened while starting up has been handed to the signed-in app
+  useEffect(() => {
+    if (session) setLoginExitConfirm(false);
+  }, [session]);
+
+  // The login form and the signed-in app handle Back themselves
+  const starting = booting || !!connectError;
+  useEffect(() => {
+    if (!starting || loginExitConfirm) return undefined;
+    return bindRemoteKeys({ onBack: () => setLoginExitConfirm(true) });
+  }, [starting, loginExitConfirm]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.tizen) {
@@ -470,11 +520,39 @@ export default function App() {
 
   const requestLoginExit = useCallback(() => setLoginExitConfirm(true), []);
 
+  const exitDialog = loginExitConfirm ? (
+    <ExitConfirm
+      onCancel={() => {
+        setLoginExitConfirm(false);
+        setTimeout(() => focusDefault(), 40);
+      }}
+      onConfirm={exitApp}
+    />
+  ) : null;
+
   if (booting) {
     return (
       <>
         <Loader fullScreen message="Starting HomeTV…" />
         <ToastHost />
+        {exitDialog}
+      </>
+    );
+  }
+
+  if (connectError) {
+    return (
+      <>
+        <ConnectionError
+          detail={connectError}
+          onRetry={connect}
+          onEditLogin={() => {
+            setFailedLogin(getSession());
+            setConnectError('');
+          }}
+        />
+        <ToastHost />
+        {exitDialog}
       </>
     );
   }
@@ -491,12 +569,7 @@ export default function App() {
           onBack={requestLoginExit}
         />
         <ToastHost />
-        {loginExitConfirm ? (
-          <ExitConfirm
-            onCancel={() => setLoginExitConfirm(false)}
-            onConfirm={exitApp}
-          />
-        ) : null}
+        {exitDialog}
       </>
     );
   }
@@ -509,8 +582,12 @@ export default function App() {
         <AuthedApp
           session={session}
           client={client}
+          initialExitConfirm={loginExitConfirm}
           onSessionChange={setSession}
-          onLogout={() => setSession(null)}
+          onLogout={() => {
+            setFailedLogin(null);
+            setSession(null);
+          }}
         />
       </CatalogProvider>
     </>

@@ -385,7 +385,14 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
 
       if (!live && startAt > 5) {
         try {
-          avplay.seekTo(Math.floor(startAt * 1000));
+          avplay.seekTo(
+            Math.floor(startAt * 1000),
+            () => {},
+            // Some streams refuse to seek before playback starts: try again once playing
+            () => {
+              if (prepared) seekTo(startAt);
+            }
+          );
           lastKnownTime = startAt;
           seekTargetSec = startAt;
         } catch (_) {

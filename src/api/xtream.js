@@ -4,6 +4,13 @@ function isDevBrowser() {
   return typeof window !== 'undefined' && !window.tizen && import.meta.env.DEV;
 }
 
+/** The server answered and refused the login (as opposed to being unreachable). */
+function authError(message) {
+  const err = new Error(message);
+  err.isAuthError = true;
+  return err;
+}
+
 async function request(server, username, password, params = {}) {
   const base = normalizeServerUrl(server);
   const query = new URLSearchParams({
@@ -24,6 +31,7 @@ async function request(server, username, password, params = {}) {
 
   const res = await fetch(url, { headers });
   if (!res.ok) {
+    if (res.status === 401 || res.status === 403) throw authError(`HTTP ${res.status}`);
     throw new Error(`HTTP ${res.status}`);
   }
   return res.json();
@@ -36,10 +44,10 @@ export async function authenticate(server, username, password) {
   }
   const status = (data.user_info.auth || data.user_info.status || '').toString();
   if (status === '0' || status.toLowerCase() === 'disabled') {
-    throw new Error('Account disabled or invalid credentials');
+    throw authError('Account disabled or invalid credentials');
   }
   if (data.user_info.auth === 0) {
-    throw new Error('Invalid username or password');
+    throw authError('Invalid username or password');
   }
   return data;
 }

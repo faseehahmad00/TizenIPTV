@@ -309,7 +309,6 @@
   --accent-soft: rgba(var(--accent-rgb), 0.15);
   --accent-soft-strong: rgba(var(--accent-rgb), 0.18);
   --accent-badge: rgba(var(--accent-rgb), 0.2);
-  --accent-focus-fill: rgba(var(--accent-rgb), 0.22);
 
   --tint-faint: rgba(var(--tint-rgb), 0.06);
   --tint-soft: rgba(var(--tint-rgb), 0.08);

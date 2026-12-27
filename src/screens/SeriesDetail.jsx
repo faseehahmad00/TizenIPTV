@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../components/Toast';
 import Loader from '../components/Loader';
 import { isFavorite, toggleFavorite } from '../storage/favorites';
-import { getSeriesContinue, formatResumeLabel } from '../storage/checkpoints';
+import { getCheckpoint, getSeriesContinue, formatResumeLabel } from '../storage/checkpoints';
 import { focusSelector } from '../navigation/focus';
 import ScreenHeader from '../components/ScreenHeader';
 import './Detail.css';
@@ -34,11 +34,20 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
   const [loading, setLoading] = useState(true);
   const [seasonKey, setSeasonKey] = useState(null);
   const [error, setError] = useState('');
-  const [continueCp, setContinueCp] = useState(() => getSeriesContinue(series.series_id));
+  /** Episode picked in Continue Watching; the latest one takes over once something plays */
+  const pickedRef = useRef(series.resumeEpisode || null);
+  const findContinue = useCallback(() => {
+    const picked = pickedRef.current;
+    return (
+      (picked && getCheckpoint('episode', picked.id, picked.extra)) ||
+      getSeriesContinue(series.series_id)
+    );
+  }, [series.series_id]);
+  const [continueCp, setContinueCp] = useState(findContinue);
 
   useEffect(() => {
-    setContinueCp(getSeriesContinue(series.series_id));
-  }, [series.series_id, resumeTick]);
+    setContinueCp(findContinue());
+  }, [findContinue, resumeTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +60,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
         const seasons = Object.keys(data?.episodes || {}).sort(
           (a, b) => Number(a) - Number(b)
         );
-        const cont = getSeriesContinue(series.series_id);
+        const cont = findContinue();
         const preferred =
           cont?.season != null && seasons.includes(String(cont.season))
             ? String(cont.season)
@@ -66,13 +75,13 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
     return () => {
       cancelled = true;
     };
-  }, [client, series.series_id]);
+  }, [client, series.series_id, findContinue]);
 
   useEffect(() => {
     if (loading || error) return undefined;
     const t = setTimeout(() => focusSelector('[data-detail-play="true"]'), 50);
     return () => clearTimeout(t);
-  }, [loading, error, continueCp, seasonKey]);
+  }, [loading, error]);
 
   function goBack(e) {
     e?.preventDefault?.();
@@ -98,6 +107,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
   function playEpisode(index, startAt = 0) {
     const item = playlist[index];
     if (!item) return;
+    pickedRef.current = null;
     onPlay({
       ...item,
       playlist,
@@ -107,7 +117,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
   }
 
   function continuePlaying() {
-    const cont = getSeriesContinue(series.series_id);
+    const cont = continueCp;
     if (!cont || !info?.episodes) return;
     const season = String(cont.season);
     const eps = info.episodes[season] || [];
@@ -118,6 +128,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
       return;
     }
     if (String(seasonKey) !== season) setSeasonKey(season);
+    pickedRef.current = null;
     onPlay({
       ...list[index],
       playlist: list,
@@ -133,9 +144,9 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
       <ScreenHeader
         title={series.name}
         subtitle={
-          info?.info?.plot
-            ? String(info.info.plot).slice(0, 140) + (info.info.plot.length > 140 ? '…' : '')
-            : 'Series detail'
+          seasonKeys.length
+            ? `${seasonKeys.length} ${seasonKeys.length === 1 ? 'season' : 'seasons'}`
+            : 'Series'
         }
         onBack={goBack}
         actions={
@@ -172,68 +183,51 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
                 e.currentTarget.style.opacity = '0.3';
               }}
             />
-            {info?.info?.plot ? (
-              <p className="detail-plot" style={{ marginTop: 20, fontSize: 22 }}>
-                {info.info.plot}
-              </p>
-            ) : null}
             {canContinue ? (
               <button
                 type="button"
-                className="btn primary focusable"
+                className="btn primary focusable detail-continue"
                 data-focusable="true"
                 data-detail-play="true"
-                style={{ marginTop: 16, width: '100%' }}
                 onClick={continuePlaying}
               >
                 Continue playing
-                <span style={{ display: 'block', fontSize: 18, opacity: 0.9, marginTop: 4 }}>
+                <span>
                   S{continueCp.season}E{continueCp.episodeNum || ''} ·{' '}
                   {formatResumeLabel(continueCp.position, continueCp.duration)}
                 </span>
               </button>
             ) : null}
+            {info?.info?.plot ? <p className="detail-plot">{info.info.plot}</p> : null}
           </div>
-          <div className="detail-info">
-            <div className="layout-split" style={{ height: '100%', padding: 0 }}>
-              <div className="sidebar">
-                {seasonKeys.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={`sidebar-item focusable ${String(seasonKey) === String(k) ? 'active' : ''}`}
-                    data-focusable="true"
-                    onClick={() => setSeasonKey(k)}
-                  >
-                    Season {k}
-                  </button>
-                ))}
-              </div>
-              <div className="content-area" style={{ position: 'relative' }}>
-                <div style={{ padding: '8px 12px 32px', overflow: 'auto', height: '100%' }}>
-                  {episodes.map((ep, index) => (
-                    <button
-                      key={ep.id}
-                      type="button"
-                      className="btn focusable"
-                      data-focusable="true"
-                      data-detail-play={!canContinue && index === 0 ? 'true' : undefined}
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        textAlign: 'left',
-                        marginBottom: 12,
-                      }}
-                      onClick={() => playEpisode(index, 0)}
-                    >
-                      E{ep.episode_num || index + 1}
-                      {ep.title || ep.name ? ` · ${ep.title || ep.name}` : ''}
-                    </button>
-                  ))}
-                  {!episodes.length ? <div className="empty">No episodes</div> : null}
-                </div>
-              </div>
-            </div>
+          <div className="sidebar">
+            {seasonKeys.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`sidebar-item focusable ${String(seasonKey) === String(k) ? 'active' : ''}`}
+                data-focusable="true"
+                onClick={() => setSeasonKey(k)}
+              >
+                Season {k}
+              </button>
+            ))}
+          </div>
+          <div className="episode-list">
+            {episodes.map((ep, index) => (
+              <button
+                key={ep.id}
+                type="button"
+                className="btn focusable episode-item"
+                data-focusable="true"
+                data-detail-play={!canContinue && index === 0 ? 'true' : undefined}
+                onClick={() => playEpisode(index, 0)}
+              >
+                E{ep.episode_num || index + 1}
+                {ep.title || ep.name ? ` · ${ep.title || ep.name}` : ''}
+              </button>
+            ))}
+            {!episodes.length ? <div className="empty">No episodes</div> : null}
           </div>
         </div>
       ) : null}

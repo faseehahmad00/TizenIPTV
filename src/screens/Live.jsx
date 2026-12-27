@@ -4,7 +4,7 @@ import { PosterCard } from '../components/PosterCard';
 import Loader from '../components/Loader';
 import { toast } from '../components/Toast';
 import { isFavorite } from '../storage/favorites';
-import { focusFirst } from '../navigation/focus';
+import { ensureFocus } from '../navigation/focus';
 import { useCatalog, formatRefreshTime } from '../catalog/CatalogContext';
 import { IconButton } from '../components/Icons';
 import ScreenHeader from '../components/ScreenHeader';
@@ -61,7 +61,7 @@ export default function Live({ client, onBack, onPlay }) {
       } finally {
         if (!cancelled) {
           setLoading(false);
-          setTimeout(() => focusFirst(), 50);
+          setTimeout(() => ensureFocus(), 50);
         }
       }
     })();

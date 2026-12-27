@@ -1,8 +1,8 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { PosterCard } from '../components/PosterCard';
 import { getFavorites, removeFavorite } from '../storage/favorites';
 import { getCheckpoint } from '../storage/checkpoints';
-import { focusFirst } from '../navigation/focus';
+import { focusCardAt } from '../navigation/focus';
 import { toast } from '../components/Toast';
 import ScreenHeader from '../components/ScreenHeader';
 
@@ -10,9 +10,7 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
   const [tick, setTick] = useState(0);
   const favorites = useMemo(() => getFavorites(), [tick]);
 
-  useEffect(() => {
-    focusFirst();
-  }, [tick]);
+  const listRef = useRef(null);
 
   async function openItem(item) {
     if (item.type === 'live') {
@@ -39,18 +37,16 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
         /* use default */
       }
       const cp = getCheckpoint('movie', item.id);
-      onPlay(
-        {
-          type: 'movie',
-          id: item.id,
-          title: item.title,
-          poster: item.poster,
-          url: client.movieUrl(item.id, ext),
-          ext,
-          live: false,
-        },
-        cp?.position || 0
-      );
+      onPlay({
+        type: 'movie',
+        id: item.id,
+        title: item.title,
+        poster: item.poster,
+        url: client.movieUrl(item.id, ext),
+        ext,
+        live: false,
+        startAt: cp?.position || 0,
+      });
       return;
     }
     if (item.type === 'series') {
@@ -68,9 +64,9 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
 
       {!favorites.length ? <div className="empty">No favorites yet</div> : null}
 
-      <div className="grid grid-fixed" style={{ padding: '0 48px 48px', maxHeight: 900 }}>
-        {favorites.map((f) => (
-          <div key={`${f.type}-${f.id}`} style={{ position: 'relative' }}>
+      <div className="card-list" ref={listRef}>
+        {favorites.map((f, index) => (
+          <div key={`${f.type}-${f.id}`} className="card-list-item">
             <PosterCard
               channel={f.type === 'live'}
               title={f.title}
@@ -80,13 +76,13 @@ export default function Favorites({ client, onBack, onPlay, onOpenSeries }) {
             />
             <button
               type="button"
-              className="btn focusable"
+              className="btn focusable card-list-remove"
               data-focusable="true"
-              style={{ marginTop: 8, width: '100%' }}
               onClick={() => {
                 removeFavorite(f.type, f.id);
                 toast('Removed', 'success');
                 setTick((t) => t + 1);
+                focusCardAt(listRef, index);
               }}
             >
               Remove

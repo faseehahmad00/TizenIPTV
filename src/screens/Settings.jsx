@@ -25,6 +25,7 @@ export default function Settings({ session, onBack, onOpenThemes, onEditLogin, o
               type="button"
               className="btn focusable"
               data-focusable="true"
+              data-focus-key="settings-theme"
               onClick={onOpenThemes}
             >
               Change theme
@@ -61,6 +62,7 @@ export default function Settings({ session, onBack, onOpenThemes, onEditLogin, o
               type="button"
               className="btn focusable"
               data-focusable="true"
+              data-focus-key="settings-login"
               onClick={onEditLogin}
             >
               Edit login

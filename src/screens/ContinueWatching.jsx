@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PosterCard } from '../components/PosterCard';
 import ScreenHeader from '../components/ScreenHeader';
-import { focusFirst } from '../navigation/focus';
+import { focusCardAt } from '../navigation/focus';
 import { toast } from '../components/Toast';
 import {
   getContinueWatching,
@@ -9,24 +9,21 @@ import {
   clearAllCheckpoints,
   formatResumeLabel,
 } from '../storage/checkpoints';
-import './ContinueWatching.css';
 
 export default function ContinueWatching({ onBack, onOpenItem, active = true, resumeTick = 0 }) {
   const [items, setItems] = useState(() => getContinueWatching());
+  const listRef = useRef(null);
 
   function refresh() {
     setItems(getContinueWatching());
   }
 
   useEffect(() => {
-    if (!active) return;
-    refresh();
-    const t = setTimeout(() => focusFirst(), 40);
-    return () => clearTimeout(t);
+    if (active) refresh();
   }, [active, resumeTick]);
 
   return (
-    <div className="screen continue-screen">
+    <div className="screen">
       <ScreenHeader
         title="Continue Watching"
         subtitle={`${items.length} in progress`}
@@ -40,6 +37,7 @@ export default function ContinueWatching({ onBack, onOpenItem, active = true, re
               onClick={() => {
                 clearAllCheckpoints();
                 refresh();
+                focusCardAt(listRef, 0);
                 toast('Continue watching cleared', 'success');
               }}
             >
@@ -52,9 +50,9 @@ export default function ContinueWatching({ onBack, onOpenItem, active = true, re
       {!items.length ? (
         <div className="empty">Nothing to continue — start a movie or episode</div>
       ) : (
-        <div className="continue-list">
-          {items.map((c) => (
-            <div key={`${c.type}-${c.id}-${c.extra || ''}`} className="continue-item">
+        <div className="card-list" ref={listRef}>
+          {items.map((c, index) => (
+            <div key={`${c.type}-${c.id}-${c.extra || ''}`} className="card-list-item">
               <PosterCard
                 title={c.type === 'episode' && c.seriesTitle ? c.seriesTitle : c.title}
                 subtitle={
@@ -67,11 +65,12 @@ export default function ContinueWatching({ onBack, onOpenItem, active = true, re
               />
               <button
                 type="button"
-                className="btn focusable continue-remove"
+                className="btn focusable card-list-remove"
                 data-focusable="true"
                 onClick={() => {
                   removeCheckpoint(c.type, c.id, c.extra || '');
                   refresh();
+                  focusCardAt(listRef, index);
                   toast('Removed', 'success');
                 }}
               >

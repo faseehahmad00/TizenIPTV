@@ -67,6 +67,8 @@ img {
   width: 100%;
   height: 100%;
   position: relative;
+  display: flex;
+  flex-direction: column;
   background: radial-gradient(ellipse at top left, var(--bg-glow) 0%, var(--bg) 55%);
 }
 
@@ -103,6 +105,13 @@ img {
 
 .screen-header-titles {
   min-width: 0;
+}
+
+.screen-header h1,
+.screen-header .subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .screen-header h1 {
@@ -149,7 +158,7 @@ img {
   border-radius: 8px;
   background: var(--bg-panel);
   border: 2px solid var(--border);
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .btn.primary {
@@ -157,13 +166,6 @@ img {
   border-color: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
-}
-
-.btn:focus,
-.btn.is-focused {
-  outline: none;
-  border-color: var(--focus);
-  transform: scale(1.03);
 }
 
 .btn.danger {
@@ -179,11 +181,6 @@ img {
   border-radius: 8px;
   background: var(--bg-elevated);
   border: 2px solid var(--border);
-}
-
-.input:focus {
-  border-color: var(--focus);
-  outline: none;
 }
 
 .label {
@@ -235,7 +232,8 @@ img {
 
 .layout-split {
   display: flex;
-  height: calc(100% - 100px);
+  flex: 1;
+  min-height: 0;
   padding: 0 32px 32px;
   box-sizing: border-box;
 }
@@ -260,6 +258,7 @@ img {
   width: 100%;
   text-align: left;
   padding: 18px 24px;
+  border-left: 4px solid transparent;
   border-bottom: 1px solid var(--border);
   color: var(--text);
 }
@@ -292,14 +291,7 @@ img {
 .sidebar-item.active {
   background: var(--accent-soft);
   color: var(--accent);
-  border-left: 4px solid var(--accent);
-}
-
-.sidebar-item:focus,
-.sidebar-item.is-focused {
-  outline: none;
-  background: var(--tint-soft);
-  border-left: 4px solid var(--focus);
+  border-left-color: var(--accent);
 }
 
 .content-area {
@@ -308,7 +300,6 @@ img {
   min-width: 0;
   min-height: 0;
   position: relative;
-  height: 100%;
 }
 
 /* Absolute scroll pane so Tizen cannot shrink cards inside flex */
@@ -368,14 +359,6 @@ img {
 .grid-channels .poster-card {
   width: 200px;
   max-width: 200px;
-}
-
-.poster-card:focus,
-.poster-card.is-focused {
-  border-color: var(--focus);
-  outline: none;
-  transform: scale(1.03);
-  z-index: 1;
 }
 
 .poster-card .thumb-wrap {
@@ -451,11 +434,12 @@ img {
 .row-scroll {
   display: flex;
   overflow-x: auto;
-  padding: 8px 4px 16px;
+  padding: 8px 12px 16px;
 }
 
 .row-scroll > * {
-  margin-right: 16px;
+  flex-shrink: 0;
+  margin: 0 20px 0 0;
 }
 
 .row-scroll > *:last-child {
@@ -470,13 +454,6 @@ img {
   background: linear-gradient(145deg, var(--bg-panel), var(--bg-elevated));
   border: 2px solid var(--border);
   text-align: left;
-}
-
-.tile:focus,
-.tile.is-focused {
-  border-color: var(--focus);
-  outline: none;
-  transform: scale(1.04);
 }
 
 .tile h2 {
@@ -511,14 +488,6 @@ img {
   flex-shrink: 0;
 }
 
-.icon-btn:focus,
-.icon-btn.is-focused {
-  outline: none;
-  border-color: var(--focus);
-  background: var(--accent-focus-fill);
-  transform: scale(1.05);
-}
-
 .icon-btn:disabled {
   opacity: 0.4;
 }
@@ -533,4 +502,82 @@ img {
   font-size: 28px;
   color: var(--danger-text);
   background: var(--bg);
+}
+
+/* Page body that scrolls under a fixed header */
+.page-scroll,
+.card-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.result-section {
+  padding: 8px 36px;
+}
+
+.result-section h2 {
+  font-size: 28px;
+  margin: 0 12px 4px;
+}
+
+/* Wrapping cards with a button under each (Continue Watching, Favorites) */
+.card-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  padding: 12px 48px 40px;
+}
+
+.card-list-item {
+  width: 180px;
+  margin: 0 20px 24px 0;
+}
+
+.card-list-item .poster-card {
+  margin: 0;
+}
+
+.card-list-remove {
+  margin-top: 12px;
+  width: 100%;
+}
+
+.connection-error {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.connection-error p {
+  margin-top: 16px;
+  color: var(--text-muted);
+}
+
+.connection-error-actions {
+  display: flex;
+  margin-top: 40px;
+}
+
+.connection-error-actions .btn {
+  margin: 0 12px;
+}
+
+/*
+ * The one highlight style for the whole app. It draws a ring and never changes an
+ * item's size, so nothing can grow out of its container. Keep last in this file.
+ */
+.focusable:focus,
+.focusable.is-focused {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* The sidebar clips its edges, so its ring goes inside */
+.sidebar-item:focus,
+.sidebar-item.is-focused {
+  background: var(--tint-soft);
+  box-shadow: inset 0 0 0 3px var(--focus);
 }

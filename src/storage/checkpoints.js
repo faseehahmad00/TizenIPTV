@@ -2,6 +2,7 @@ import { storageKey } from './keys';
 
 const KEY = storageKey('checkpoints');
 const MAX_ITEMS = 40;
+const MIN_POSITION_SEC = 5;
 
 /** In-memory mirror — Continue Watching works even if localStorage flakes on TV */
 let memoryCache = null;
@@ -95,7 +96,12 @@ function commitEntry(key, entry) {
   const entries = Object.entries(all).sort(
     (a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0)
   );
-  writeStore(Object.fromEntries(entries.slice(0, MAX_ITEMS)));
+  // No Object.fromEntries here: Tizen 5.x (Chromium 63/69) does not have it
+  const next = {};
+  entries.slice(0, MAX_ITEMS).forEach(([k, v]) => {
+    next[k] = v;
+  });
+  writeStore(next);
   return true;
 }
 
@@ -134,8 +140,9 @@ export function saveCheckpoint(data) {
 
   const key = checkpointKey(data.type, data.id, data.extra || '');
   const prev = readStore()[key];
-  // Always keep an entry once started; allow updating from 0 upward
-  const pos = Math.max(position, Number(prev?.position) || 0, prev ? 1 : 0);
+  // Store the real position so rewinds and replays stick. The first seconds are
+  // ignored, so opening a title by mistake does not wipe the saved place.
+  const pos = position >= MIN_POSITION_SEC ? position : Number(prev?.position) || position;
   if (!prev && pos < 1) return false;
 
   return commitEntry(

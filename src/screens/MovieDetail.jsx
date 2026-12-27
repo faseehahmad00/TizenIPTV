@@ -40,7 +40,7 @@ export default function MovieDetail({ client, movie, onBack, onPlay, resumeTick 
     if (loading) return undefined;
     const t = setTimeout(() => focusSelector('[data-detail-play="true"]'), 50);
     return () => clearTimeout(t);
-  }, [loading, checkpoint, movie.stream_id]);
+  }, [loading, movie.stream_id]);
 
   function goBack(e) {
     e?.preventDefault?.();

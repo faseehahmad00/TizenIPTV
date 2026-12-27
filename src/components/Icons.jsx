@@ -123,6 +123,7 @@ export function IconButton({ icon, label, onClick, className = '', disabled, siz
       type="button"
       className={`icon-btn focusable ${className}`}
       data-focusable="true"
+      data-focus-key={label}
       aria-label={label}
       title={label}
       disabled={disabled}
