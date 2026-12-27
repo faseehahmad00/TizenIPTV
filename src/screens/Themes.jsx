@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from '../components/Toast';
 import ScreenHeader from '../components/ScreenHeader';
 import { THEMES, getSavedTheme, saveTheme, showTheme, themeLabel } from '../theme/themes';
@@ -8,17 +8,9 @@ import './Themes.css';
 export default function Themes({ onBack }) {
   const [current, setCurrent] = useState(getSavedTheme);
   const [preview, setPreview] = useState(current);
-  const currentRef = useRef(null);
 
-  useEffect(() => {
-    // After the app's own focus-first on navigation, which picks the Back icon
-    const t = setTimeout(() => currentRef.current && currentRef.current.focus(), 90);
-    return () => {
-      clearTimeout(t);
-      // Leaving without Apply goes back to the applied theme
-      showTheme(getSavedTheme());
-    };
-  }, []);
+  // Leaving without Apply goes back to the applied theme
+  useEffect(() => () => showTheme(getSavedTheme()), []);
 
   function stateLabel(id) {
     if (id === current) return 'In use';
@@ -38,10 +30,10 @@ export default function Themes({ onBack }) {
           {THEMES.map((t) => (
             <button
               key={t.id}
-              ref={t.id === current ? currentRef : null}
               type="button"
               className={`theme-option focusable ${t.id === preview ? 'is-previewed' : ''}`}
               data-focusable="true"
+              data-autofocus={t.id === current}
               aria-pressed={t.id === preview}
               onClick={() => {
                 setPreview(t.id);
