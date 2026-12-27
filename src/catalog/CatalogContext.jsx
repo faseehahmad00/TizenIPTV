@@ -10,11 +10,15 @@ const emptySection = () => ({
   lastRefresh: null,
 });
 
+/** Panels send a list as an array or an object, and may include empty items or a number as a name */
 function asArray(data) {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (typeof data === 'object') return Object.values(data);
-  return [];
+  if (!data || typeof data !== 'object') return [];
+  if (data.user_info) throw new Error('Your provider refused the login');
+  const list = Object.values(data).filter((item) => item && typeof item === 'object');
+  list.forEach((item) => {
+    if (typeof item.name === 'number') item.name = String(item.name);
+  });
+  return list;
 }
 
 export function CatalogProvider({ client, children, enabled }) {
