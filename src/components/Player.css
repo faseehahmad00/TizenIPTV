@@ -1,16 +1,28 @@
+/* No z-index here: the HTML5 video (150) sits between the backdrop and the controls */
 .player-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 200;
-  background: transparent;
   color: var(--on-media);
 }
 
+/* Hides the page while there is no video, such as between two retries */
+.player-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 140;
+  background: var(--video-bg);
+}
+
+body.avplay-active .player-backdrop {
+  display: none;
+}
+
+/* Below the play button, so it never covers it */
 .player-buffer {
   position: absolute;
-  top: 50%;
+  top: 640px;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   z-index: 230;
   padding: 18px 32px;
   background: var(--player-buffer-bg);
@@ -302,7 +314,7 @@ body.avplay-active .screen {
 
 .player-diagnostics {
   position: absolute;
-  top: 130px;
+  top: 180px; /* below a title of two lines and the episode name */
   right: 48px;
   z-index: 220;
   width: 780px; /* stops short of the play button in the middle */

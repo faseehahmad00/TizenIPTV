@@ -672,6 +672,8 @@ export default function Player({
         if (!controlsVisible) bumpControls();
       }}
     >
+      <div className="player-backdrop" />
+
       {buffering || retryLabel ? (
         <div className="player-buffer">{retryLabel || 'Buffering…'}</div>
       ) : null}
