@@ -111,6 +111,8 @@ export function createPlayerController({
   let wantsPlay = false;
   /** True until the engine has confirmed the position a stream was opened at */
   let resuming = false;
+  /** True while another app is on screen and AVPlay has given up the TV's video hardware */
+  let suspended = false;
 
   function clearTimer() {
     if (timeTimer) {
@@ -363,6 +365,30 @@ export function createPlayerController({
     seekTo(getCurrentTime() + deltaSeconds);
   }
 
+  /** Home, another app or power off. Samsung asks for suspend and restore here, not pause and play */
+  function onVisibility() {
+    if (mode !== 'avplay' || !prepared || !ownsEngine()) return;
+    try {
+      if (document.hidden) {
+        window.webapis.avplay.suspend();
+        suspended = true;
+      } else if (suspended) {
+        suspended = false;
+        window.webapis.avplay.restore();
+        if (!isLive) {
+          // Same as opening it at a saved place: keep that until the engine is back there
+          resuming = true;
+          armSeekLock(lastKnownTime);
+        }
+      }
+      diagnostics.log(document.hidden ? 'suspended' : 'restored');
+    } catch (e) {
+      diagnostics.log('suspend-failed', e);
+      // Could not come back: an error opens the stream again at the same place
+      if (!document.hidden && onError) onError(e);
+    }
+  }
+
   function closeAvplayQuiet() {
     try {
       window.webapis.avplay.stop();
@@ -453,6 +479,7 @@ export function createPlayerController({
       live: options.live,
     });
     diagnostics.log('open', detectUrlKind(url));
+    document.addEventListener('visibilitychange', onVisibility);
     try {
       await openStream(id, url, options);
       diagnostics.log('playing');
@@ -466,6 +493,7 @@ export function createPlayerController({
     prepared = false;
     isLive = !!live;
     seeking = false;
+    suspended = false;
     resuming = !live && startAt > 5;
     seekLockUntil = 0;
     seekStickyUntil = 0;
@@ -618,6 +646,7 @@ export function createPlayerController({
     const owned = ownsEngine();
     if (session) diagnostics.log('close');
     session = 0;
+    document.removeEventListener('visibilitychange', onVisibility);
     clearTimer();
     if (cancelPrepare) cancelPrepare(new Error('Closed'));
     seeking = false;

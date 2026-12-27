@@ -605,6 +605,16 @@ export default function Player({
     };
   }, [item.url, item.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Home, another app or power off: the TV may never come back to this page
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) persistProgressRef.current(true);
+      else setTimeout(syncPaused, 1000);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [syncPaused]);
+
   // Any pause (UI / remote) → save continue watching
   useEffect(() => {
     if (!paused || item.live || item.type === 'live') return undefined;
