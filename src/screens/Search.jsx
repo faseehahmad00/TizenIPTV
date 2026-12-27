@@ -146,16 +146,16 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
         {!loaded ? <div className="loading">Building search index…</div> : null}
 
         {!query.trim() && recent.length ? (
-          <section style={{ padding: '0 48px' }}>
+          <section className="result-section">
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 12,
+                margin: '0 12px 12px',
               }}
             >
-              <h2 style={{ fontSize: 28, margin: 0 }}>Recent searches</h2>
+              <h2 style={{ margin: 0 }}>Recent searches</h2>
               <button
                 type="button"
                 className="btn danger focusable"
