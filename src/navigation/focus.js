@@ -141,7 +141,6 @@ function scoreCandidate(current, candidate, dir) {
   let primary = Infinity;
   let secondary = 0;
   let inDirection = false;
-  // Up and down also compare the top edges: a taller item in the same row is not below
 
   if (dir === 'left') {
     inDirection = bcx < acx - 4;
@@ -152,12 +151,13 @@ function scoreCandidate(current, candidate, dir) {
     primary = bcx - acx;
     secondary = Math.abs(acy - bcy) - overlapAxis(a.top, a.bottom, b.top, b.bottom) * 0.5;
   } else if (dir === 'up') {
-    inDirection = bcy < acy - 4 && b.top < a.top - 4;
+    // Above the whole item: something higher beside it does not count
+    inDirection = bcy < a.top;
     primary = acy - bcy;
     const ox = overlapAxis(a.left, a.right, b.left, b.right);
     secondary = Math.abs(acx - bcx) - ox * 1.2;
   } else if (dir === 'down') {
-    inDirection = bcy > acy + 4 && b.top > a.top + 4;
+    inDirection = bcy > a.bottom;
     primary = bcy - acy;
     const ox = overlapAxis(a.left, a.right, b.left, b.right);
     secondary = Math.abs(acx - bcx) - ox * 1.2;
