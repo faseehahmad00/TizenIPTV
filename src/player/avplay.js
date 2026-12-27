@@ -246,7 +246,8 @@ export function createPlayerController({
       /* ignore */
     }
     try {
-      avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_FULL_SCREEN');
+      // Fits the picture into the area without changing its shape, like the HTML5 player
+      avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
     } catch (_) {
       /* ignore */
     }
