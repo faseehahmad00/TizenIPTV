@@ -102,6 +102,8 @@ body.avplay-active .player-backdrop {
 
 .player-overlay .icon-btn {
   color: var(--on-media);
+  background: var(--player-chip-bg);
+  border-color: var(--player-chip-border);
 }
 
 .player-overlay .icon-btn:focus,
