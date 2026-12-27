@@ -97,6 +97,7 @@ body.avplay-active .player-backdrop {
   margin-top: 8px;
   color: var(--on-media-muted);
   font-size: 24px;
+  text-shadow: 0 1px 4px var(--media-text-shadow), 0 1px 4px var(--media-text-shadow);
 }
 
 .player-overlay .icon-btn {
