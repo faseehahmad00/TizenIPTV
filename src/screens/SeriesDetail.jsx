@@ -8,13 +8,21 @@ import ScreenHeader from '../components/ScreenHeader';
 import { Poster } from '../components/PosterCard';
 import './Detail.css';
 
-/** Some servers send the seasons as a list: use the numbers of the episodes, not the place in it */
-function bySeason(episodes) {
-  if (!Array.isArray(episodes)) return episodes || {};
+/**
+ * Seasons by number, each with a list of episodes. Servers also send the seasons as a list (then
+ * the episodes know their number), or episodes as an object with gaps and empty items.
+ */
+function bySeason(data) {
   const seasons = {};
-  episodes.forEach((list, i) => {
-    [].concat(list || []).forEach((ep) => {
-      const season = ep.season == null ? i + 1 : ep.season;
+  Object.keys(data || {}).forEach((key) => {
+    const group = data[key] || [];
+    const episodes = (group.id == null ? Object.values(group) : [group]).filter((ep) => ep?.id != null);
+    if (!Array.isArray(data)) {
+      seasons[key] = episodes;
+      return;
+    }
+    episodes.forEach((ep) => {
+      const season = ep.season == null ? Number(key) + 1 : ep.season;
       seasons[season] = [...(seasons[season] || []), ep];
     });
   });
@@ -22,9 +30,10 @@ function bySeason(episodes) {
 }
 
 function buildPlaylist(episodes, seasonKey, series, client) {
-  return episodes.map((ep) => {
+  return episodes.map((ep, index) => {
     const ext = ep.container_extension || 'mp4';
     const extra = `s${seasonKey}e${ep.episode_num || ep.id}`;
+    const number = ep.episode_num || index + 1;
     return {
       type: 'episode',
       id: ep.id,
@@ -32,8 +41,8 @@ function buildPlaylist(episodes, seasonKey, series, client) {
       seriesId: series.series_id,
       seriesTitle: series.name,
       season: seasonKey,
-      episodeNum: ep.episode_num,
-      title: `${series.name} · S${seasonKey}E${ep.episode_num || ''}`,
+      episodeNum: number,
+      title: `${series.name} · S${seasonKey}E${number}`,
       subtitle: ep.title || ep.name || '',
       poster: series.cover,
       url: client.seriesUrl(ep.id, ext),
