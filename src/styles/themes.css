@@ -325,7 +325,8 @@
   --on-media-muted: #c8d0d8;
   --on-media-time: #d0d7de;
   --media-text-shadow: rgba(0, 0, 0, 0.6);
-  --poster-fade: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
+  /* The title starts 28px down: dark enough there for white text on a white poster */
+  --poster-fade: linear-gradient(transparent, rgba(0, 0, 0, 0.6) 24px, rgba(0, 0, 0, 0.88));
   --hero-sheen: linear-gradient(120deg, rgba(255, 255, 255, 0.12), transparent 45%);
 
   --video-bg: #000;
