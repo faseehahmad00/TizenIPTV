@@ -585,6 +585,12 @@ img {
   box-shadow: 0 0 0 3px var(--focus);
 }
 
+/* A thin gap, as the ring is too close in color to some themes' accent */
+.btn.primary:focus,
+.btn.primary.is-focused {
+  border-color: var(--on-accent);
+}
+
 /* The sidebar clips its edges, so its ring goes inside. Border and padding on the left
    still add up to 28px: a wide border there would make one side of the ring thicker */
 .sidebar-item:focus,

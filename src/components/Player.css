@@ -281,6 +281,7 @@ body.avplay-active .player-backdrop {
 
 .player-seek:focus::-webkit-slider-thumb {
   border-color: var(--player-focus);
+  box-shadow: 0 0 0 5px var(--player-focus);
 }
 
 .player-live-row {
