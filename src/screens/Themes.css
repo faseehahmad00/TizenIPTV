@@ -1,0 +1,90 @@
+.themes-body {
+  padding: 24px 48px 0;
+}
+
+/* Wider than the body by one tile margin, so five tiles fit in a row */
+.themes-list {
+  display: flex;
+  flex-wrap: wrap;
+  margin-right: -24px;
+}
+
+.theme-option {
+  width: 344px;
+  margin: 0 24px 28px 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 3px solid var(--border);
+  background: var(--bg-elevated);
+  text-align: left;
+}
+
+.theme-option.is-previewed {
+  border-color: var(--accent);
+}
+
+.theme-option:focus,
+.theme-option.is-focused {
+  border-color: var(--focus);
+  transform: scale(1.03);
+}
+
+.theme-swatch {
+  display: flex;
+  flex-wrap: wrap;
+  height: 190px;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.theme-swatch-live {
+  background: var(--hero-live);
+}
+
+.theme-swatch-movies {
+  background: var(--hero-movies);
+}
+
+.theme-swatch-series {
+  background: var(--hero-series);
+}
+
+.theme-swatch > span {
+  width: 86px;
+  height: 100px;
+  margin-right: 10px;
+  border-radius: 6px;
+}
+
+.theme-swatch > span:nth-child(3) {
+  margin-right: 0;
+}
+
+.theme-swatch > .theme-swatch-accent {
+  width: 180px;
+  height: 14px;
+  margin-top: 16px;
+  background: var(--accent);
+}
+
+.theme-option-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  margin-top: 10px;
+  font-size: 24px;
+}
+
+.theme-option-state {
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.themes-apply {
+  min-width: 420px;
+  margin-top: 12px;
+}

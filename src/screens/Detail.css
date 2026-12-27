@@ -28,7 +28,7 @@
   height: 630px;
   object-fit: cover;
   border-radius: 16px;
-  background: #1a2330;
+  background: var(--bg-panel);
   border: 1px solid var(--border);
 }
 

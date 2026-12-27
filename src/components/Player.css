@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 200;
   background: transparent;
+  color: var(--on-media);
 }
 
 .player-buffer {
@@ -12,7 +13,7 @@
   transform: translate(-50%, -50%);
   z-index: 230;
   padding: 18px 32px;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--player-buffer-bg);
   border-radius: 10px;
   font-size: 28px;
 }
@@ -26,13 +27,7 @@
   justify-content: space-between;
   padding: 36px 48px 32px;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.72) 0%,
-    transparent 24%,
-    transparent 55%,
-    rgba(0, 0, 0, 0.82) 100%
-  );
+  background: var(--player-shade);
   opacity: 1;
   transition: opacity 0.28s ease;
 }
@@ -76,25 +71,35 @@
 
 .player-back-icon {
   margin-right: 20px;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--player-control-bg);
+  border: 1px solid var(--player-control-border);
 }
 
 .player-title {
   font-size: 40px;
   font-weight: 700;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2px 8px var(--media-text-shadow);
 }
 
 .player-sub {
   margin-top: 8px;
-  color: #c8d0d8;
+  color: var(--on-media-muted);
   font-size: 24px;
 }
 
+.player-overlay .icon-btn {
+  color: var(--on-media);
+}
+
+.player-overlay .icon-btn:focus,
+.player-overlay .icon-btn.is-focused {
+  border-color: var(--player-focus);
+  background: var(--player-chip-focus-bg);
+}
+
 .player-back {
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--player-control-bg);
+  border: 1px solid var(--player-control-border);
 }
 
 .player-center-zone {
@@ -108,22 +113,22 @@
   width: 112px;
   height: 112px;
   border-radius: 50%;
-  background: rgba(29, 185, 84, 0.92);
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  color: #fff;
+  background: var(--player-play-bg);
+  border: 3px solid var(--player-play-border);
+  color: var(--player-on-accent);
   font-size: 40px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 28px var(--shadow);
   transition: transform 0.12s ease;
 }
 
 .player-play-btn:focus,
 .player-play-btn.is-focused {
   outline: none;
-  border-color: var(--focus);
+  border-color: var(--player-focus);
   transform: scale(1.06);
 }
 
@@ -139,7 +144,7 @@
   justify-content: space-between;
   margin-bottom: 8px;
   font-size: 22px;
-  color: #d0d7de;
+  color: var(--on-media-time);
   font-variant-numeric: tabular-nums;
 }
 
@@ -156,7 +161,7 @@
   top: 12px;
   height: 12px;
   border-radius: 6px;
-  background: #1db954;
+  background: var(--player-accent);
   pointer-events: none;
   z-index: 0;
   max-width: 100%;
@@ -181,7 +186,7 @@
 .player-seek::-webkit-slider-runnable-track {
   height: 12px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--player-track);
 }
 
 .player-seek::-webkit-slider-thumb {
@@ -189,24 +194,24 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #1db954;
-  border: 3px solid #fff;
+  background: var(--player-accent);
+  border: 3px solid var(--on-media);
   margin-top: -10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 8px var(--shadow);
 }
 
 .player-seek::-moz-range-track {
   height: 12px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--player-track);
 }
 
 .player-seek::-moz-range-thumb {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #1db954;
-  border: 3px solid #fff;
+  background: var(--player-accent);
+  border: 3px solid var(--on-media);
 }
 
 .player-transport {
@@ -230,9 +235,9 @@
   height: 56px;
   padding: 0 20px;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
+  background: var(--player-chip-bg);
+  border: 2px solid var(--player-chip-border);
+  color: var(--on-media);
   font-size: 22px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -252,6 +257,8 @@
 }
 
 .player-live-transport .badge {
+  background: var(--player-badge-bg);
+  color: var(--player-accent);
   margin-right: 24px;
 }
 
@@ -262,8 +269,8 @@
 .player-chip:focus,
 .player-chip.is-focused {
   outline: none;
-  background: rgba(29, 185, 84, 0.35);
-  border-color: #1db954;
+  background: var(--player-chip-focus-bg);
+  border-color: var(--player-accent);
   transform: scale(1.04);
 }
 
@@ -282,7 +289,7 @@
 }
 
 .player-live-hint {
-  color: #c8d0d8;
+  color: var(--on-media-muted);
   font-size: 22px;
 }
 

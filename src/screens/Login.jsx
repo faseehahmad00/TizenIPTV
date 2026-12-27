@@ -5,11 +5,15 @@ import { toast } from '../components/Toast';
 import { bindRemoteKeys, focusFirst, moveFocus } from '../navigation/focus';
 import './Login.css';
 
-export default function Login({ onSuccess, onRequestExit }) {
-  const [playlistName, setPlaylistName] = useState('');
-  const [server, setServer] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+/**
+ * Sign-in form. With `editing`, it changes the saved login instead: nothing is
+ * saved until the new details have signed in, so a typo cannot lose the old login.
+ */
+export default function Login({ initial, editing = false, onSuccess, onBack }) {
+  const [playlistName, setPlaylistName] = useState(initial?.playlistName || '');
+  const [server, setServer] = useState(initial?.server || '');
+  const [username, setUsername] = useState(initial?.username || '');
+  const [password, setPassword] = useState(initial?.password || '');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -20,7 +24,7 @@ export default function Login({ onSuccess, onRequestExit }) {
   useEffect(() => {
     return bindRemoteKeys({
       onBack: () => {
-        if (onRequestExit) onRequestExit();
+        if (onBack) onBack();
       },
       onArrow: (dir) => {
         // Vertical form: always step between fields with up/down
@@ -66,7 +70,7 @@ export default function Login({ onSuccess, onRequestExit }) {
         }
       },
     });
-  }, [onRequestExit]);
+  }, [onBack]);
 
   async function handleSubmit(e) {
     e?.preventDefault?.();
@@ -88,7 +92,7 @@ export default function Login({ onSuccess, onRequestExit }) {
         savedAt: Date.now(),
       };
       saveSession(session);
-      toast('Logged in successfully', 'success');
+      toast(editing ? 'Login updated' : 'Logged in successfully', 'success');
       onSuccess(session);
     } catch (err) {
       toast(err.message || 'Login failed', 'error');
@@ -100,8 +104,12 @@ export default function Login({ onSuccess, onRequestExit }) {
   return (
     <div className="screen login-screen">
       <form className="login-card" onSubmit={handleSubmit}>
-        <h1>HomeTV</h1>
-        <p className="subtitle">Sign in with your Xtream Codes playlist</p>
+        <h1>{editing ? 'Edit login' : 'HomeTV'}</h1>
+        <p className="subtitle">
+          {editing
+            ? 'Your favorites and watch progress are kept'
+            : 'Sign in with your Xtream Codes playlist'}
+        </p>
 
         <div className="field">
           <label className="label" htmlFor="playlistName">
@@ -168,8 +176,18 @@ export default function Login({ onSuccess, onRequestExit }) {
           data-focusable="true"
           disabled={loading}
         >
-          {loading ? 'Connecting…' : 'Login'}
+          {loading ? 'Connecting…' : editing ? 'Save changes' : 'Login'}
         </button>
+        {editing ? (
+          <button
+            type="button"
+            className="btn focusable login-cancel"
+            data-focusable="true"
+            onClick={onBack}
+          >
+            Cancel
+          </button>
+        ) : null}
       </form>
     </div>
   );

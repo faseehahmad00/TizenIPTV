@@ -136,6 +136,22 @@ function moveFocusInPosterGrid(dir, current) {
   return best;
 }
 
+/**
+ * Left/right inside a [data-focus-row] steps through that row and stops at its ends.
+ * Distance scoring alone can jump to a button in the row below.
+ */
+function moveFocusInRow(dir, current) {
+  if (dir !== 'left' && dir !== 'right') return undefined;
+  const row = current.closest?.('[data-focus-row]');
+  if (!row) return undefined;
+  const items = getFocusables(row);
+  const next = items[items.indexOf(current) + (dir === 'left' ? -1 : 1)];
+  if (!next) return current;
+  next.focus();
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return next;
+}
+
 export function moveFocus(dir, root = document) {
   const items = getFocusables(root);
   if (!items.length) return null;
@@ -147,6 +163,9 @@ export function moveFocus(dir, root = document) {
     current.focus();
     return current;
   }
+
+  const rowResult = moveFocusInRow(dir, current);
+  if (rowResult !== undefined) return rowResult;
 
   // Prefer deterministic grid stepping for poster lists
   if (current.classList?.contains('poster-card') || current.closest?.('.grid')) {

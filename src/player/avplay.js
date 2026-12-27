@@ -414,7 +414,7 @@ export function createPlayerController({ onBuffering, onError, onEnded, onTimeUp
         width: '1920px',
         height: '1080px',
         zIndex: '150',
-        background: '#000',
+        background: 'var(--video-bg)',
         objectFit: 'contain',
       });
       document.body.appendChild(videoEl);

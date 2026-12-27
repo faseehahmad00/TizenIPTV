@@ -11,6 +11,8 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 - **Continue watching**, which resumes movies and episodes where you stopped
 - **Search** across live channels, movies and series, with recent searches
 - **Favorites**
+- **Themes**: 10 color themes in Settings, each with a full-screen preview before you apply it
+- **Editable login**: change the server, username or password without losing favorites or watch progress
 - **Samsung AVPlay** playback on the TV, with an HTML5 video fallback elsewhere
 - **Remote control navigation**, including the media keys
 
@@ -106,6 +108,10 @@ This opens the interface at `http://localhost:5173`. Signing in does not work th
 | `npm run build` | Builds the app and copies it to the paths Tizen packages |
 | `npm run preview` | Serves the last build locally |
 
+### Themes
+
+Every color is a variable in `src/styles/themes.css`. To add a theme, copy one of the `[data-theme]` blocks there, change its values, and add its id and label to `src/theme/themes.js`. Other files must use the variables instead of literal colors.
+
 ### Project layout
 
 ```
@@ -117,6 +123,8 @@ src/
   player/       AVPlay controller with HTML5 fallback
   screens/      Home, Live, Movies, Series, Search, Favorites, Settings
   storage/      Session, favorites and watch progress
+  styles/       Shared styles; every color is in themes.css
+  theme/        Theme list and the saved choice
 scripts/        Build and TV install helpers
 config.xml      Tizen app manifest
 ```

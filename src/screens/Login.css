@@ -2,17 +2,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(ellipse at 20% 10%, #1f3a2e 0%, transparent 45%),
-    radial-gradient(ellipse at 80% 90%, #1a2838 0%, transparent 40%),
-    var(--bg);
 }
 
 .login-card {
   width: 720px;
   padding: 48px 56px;
   border-radius: 16px;
-  background: rgba(20, 27, 36, 0.92);
+  background: var(--card-glass);
   border: 1px solid var(--border);
 }
 
@@ -27,7 +23,12 @@
   font-size: 24px;
 }
 
-.login-submit {
+.login-submit,
+.login-cancel {
   width: 100%;
   margin-top: 8px;
+}
+
+.login-cancel {
+  margin-top: 16px;
 }

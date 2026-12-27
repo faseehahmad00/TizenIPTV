@@ -1,0 +1,369 @@
+/*
+ * Every color in the app lives in this file.
+ *
+ * Other stylesheets and components use these variables and never a literal color.
+ * To add a theme: copy a [data-theme] block below, change its values, and add its
+ * id and label to src/theme/themes.js.
+ *
+ * The selected theme is the data-theme attribute on <html>. Setting data-theme on
+ * any other element themes just that element, which is how the tiles on the Themes screen work.
+ *
+ * 2019 TVs run Chromium 63: no color-mix(), light-dark() or relative colors here.
+ */
+
+/* ---------- Midnight, and the fallback for anything another theme leaves out ---------- */
+:root,
+[data-theme] {
+  --bg-rgb: 11, 15, 20;
+  --bg-elevated-rgb: 20, 27, 36;
+  --bg-panel: #1a2330;
+  --bg-glow: #1a2838;
+  --thumb-bg: #222;
+  --channel-thumb-bg: #111;
+
+  --accent-rgb: 29, 185, 84;
+  --on-accent: #04120a;
+  --focus: #ffd166;
+
+  --text: #f2f5f8;
+  --icon: #fff;
+  --text-muted: #8b9aab;
+  --border: #2a3644;
+  /* Translucent fills on top of the background: white on dark themes, black on light */
+  --tint-rgb: 255, 255, 255;
+
+  --danger: #e74c3c;
+  --danger-bg: #3a1a1a;
+  --danger-text: #ffb4ac;
+
+  --hero-live: linear-gradient(135deg, #0d7377 0%, #14919b 40%, #0a4d68 100%);
+  --hero-live-shadow: rgba(13, 115, 119, 0.35);
+  --hero-movies: linear-gradient(145deg, #c2410c 0%, #ea580c 45%, #9a3412 100%);
+  --hero-movies-shadow: rgba(194, 65, 12, 0.35);
+  --hero-series: linear-gradient(145deg, #6d28d9 0%, #7c3aed 45%, #4c1d95 100%);
+  --hero-series-shadow: rgba(109, 40, 217, 0.35);
+  --hero-continue: linear-gradient(145deg, #0f766e 0%, #14b8a6 45%, #115e59 100%);
+  --hero-continue-shadow: rgba(15, 118, 110, 0.35);
+}
+
+/* ---------- Ocean ---------- */
+[data-theme='ocean'] {
+  --bg-rgb: 7, 17, 31;
+  --bg-elevated-rgb: 14, 30, 51;
+  --bg-panel: #142a45;
+  --bg-glow: #12355b;
+  --thumb-bg: #13243a;
+  --channel-thumb-bg: #0b1828;
+
+  --accent-rgb: 56, 189, 248;
+  --on-accent: #04202f;
+  --focus: #ffd166;
+
+  --text: #eef6ff;
+  --text-muted: #8fa8c4;
+  --border: #24415f;
+
+  --hero-live: linear-gradient(135deg, #075985 0%, #0284c7 45%, #0c4a6e 100%);
+  --hero-live-shadow: rgba(2, 132, 199, 0.32);
+  --hero-movies: linear-gradient(145deg, #1e40af 0%, #2563eb 45%, #1e3a8a 100%);
+  --hero-movies-shadow: rgba(37, 99, 235, 0.32);
+  --hero-series: linear-gradient(145deg, #3730a3 0%, #4f46e5 45%, #312e81 100%);
+  --hero-series-shadow: rgba(79, 70, 229, 0.32);
+  --hero-continue: linear-gradient(145deg, #115e59 0%, #0f766e 45%, #134e4a 100%);
+  --hero-continue-shadow: rgba(15, 118, 110, 0.32);
+}
+
+/* ---------- Crimson ---------- */
+[data-theme='crimson'] {
+  --bg-rgb: 15, 11, 12;
+  --bg-elevated-rgb: 32, 22, 24;
+  --bg-panel: #2e1e21;
+  --bg-glow: #3d161c;
+  --thumb-bg: #2a1c1f;
+  --channel-thumb-bg: #180f11;
+
+  --accent-rgb: 244, 63, 94;
+  --on-accent: #1f0308;
+  --focus: #ffd166;
+
+  --text: #fbf3f4;
+  --text-muted: #b89ba0;
+  --border: #4a3035;
+
+  --hero-live: linear-gradient(135deg, #9f1239 0%, #e11d48 45%, #881337 100%);
+  --hero-live-shadow: rgba(225, 29, 72, 0.28);
+  --hero-movies: linear-gradient(145deg, #9a3412 0%, #c2410c 45%, #7c2d12 100%);
+  --hero-movies-shadow: rgba(194, 65, 12, 0.28);
+  --hero-series: linear-gradient(145deg, #86198f 0%, #a21caf 45%, #701a75 100%);
+  --hero-series-shadow: rgba(162, 28, 175, 0.28);
+  --hero-continue: linear-gradient(145deg, #57343b 0%, #7a4650 45%, #43272d 100%);
+  --hero-continue-shadow: rgba(122, 70, 80, 0.28);
+}
+
+/* ---------- Violet ---------- */
+[data-theme='violet'] {
+  --bg-rgb: 14, 11, 24;
+  --bg-elevated-rgb: 27, 22, 45;
+  --bg-panel: #272040;
+  --bg-glow: #2f2358;
+  --thumb-bg: #251e3b;
+  --channel-thumb-bg: #161124;
+
+  --accent-rgb: 167, 139, 250;
+  --on-accent: #150a33;
+  --focus: #ffd166;
+
+  --text: #f5f3ff;
+  --text-muted: #a59cc4;
+  --border: #40355f;
+
+  --hero-live: linear-gradient(135deg, #5b21b6 0%, #7c3aed 45%, #4c1d95 100%);
+  --hero-live-shadow: rgba(124, 58, 237, 0.3);
+  --hero-movies: linear-gradient(145deg, #9d174d 0%, #be185d 45%, #831843 100%);
+  --hero-movies-shadow: rgba(190, 24, 93, 0.3);
+  --hero-series: linear-gradient(145deg, #3730a3 0%, #4f46e5 45%, #312e81 100%);
+  --hero-series-shadow: rgba(79, 70, 229, 0.3);
+  --hero-continue: linear-gradient(145deg, #86198f 0%, #a21caf 45%, #701a75 100%);
+  --hero-continue-shadow: rgba(162, 28, 175, 0.3);
+}
+
+/* ---------- Light ---------- */
+[data-theme='light'] {
+  --bg-rgb: 238, 241, 245;
+  --bg-elevated-rgb: 255, 255, 255;
+  --bg-panel: #fff;
+  --bg-glow: #dbe6f3;
+  --thumb-bg: #d5dbe3;
+  --channel-thumb-bg: #2b3440;
+
+  --accent-rgb: 17, 122, 55;
+  --on-accent: #fff;
+  --focus: #0f172a;
+
+  --text: #15202b;
+  --icon: #15202b;
+  --text-muted: #51606f;
+  --border: #c3ccd6;
+  --tint-rgb: 15, 30, 45;
+
+  --danger: #c0392b;
+  --danger-bg: #fdecea;
+  --danger-text: #9b1c10;
+
+  --hero-live-shadow: rgba(13, 115, 119, 0.22);
+  --hero-movies-shadow: rgba(194, 65, 12, 0.22);
+  --hero-series-shadow: rgba(109, 40, 217, 0.22);
+  --hero-continue-shadow: rgba(15, 118, 110, 0.22);
+}
+
+/* ---------- Forest ---------- */
+[data-theme='forest'] {
+  --bg-rgb: 10, 18, 13;
+  --bg-elevated-rgb: 19, 32, 24;
+  --bg-panel: #1c3024;
+  --bg-glow: #1d4229;
+  --thumb-bg: #1b2d22;
+  --channel-thumb-bg: #0f1b14;
+
+  --accent-rgb: 132, 204, 22;
+  --on-accent: #122003;
+  --focus: #ffd166;
+
+  --text: #f1f8f0;
+  --text-muted: #94ad99;
+  --border: #2f4a38;
+
+  --hero-live: linear-gradient(135deg, #166534 0%, #15803d 45%, #14532d 100%);
+  --hero-live-shadow: rgba(21, 128, 61, 0.3);
+  --hero-movies: linear-gradient(145deg, #3f6212 0%, #4d7c0f 45%, #365314 100%);
+  --hero-movies-shadow: rgba(77, 124, 15, 0.3);
+  --hero-series: linear-gradient(145deg, #115e59 0%, #0f766e 45%, #134e4a 100%);
+  --hero-series-shadow: rgba(15, 118, 110, 0.3);
+  --hero-continue: linear-gradient(145deg, #5c4a1e 0%, #7a6326 45%, #453716 100%);
+  --hero-continue-shadow: rgba(122, 99, 38, 0.3);
+}
+
+/* ---------- Sunset ---------- */
+[data-theme='sunset'] {
+  --bg-rgb: 24, 13, 18;
+  --bg-elevated-rgb: 42, 24, 32;
+  --bg-panel: #3b2230;
+  --bg-glow: #57252f;
+  --thumb-bg: #38212c;
+  --channel-thumb-bg: #20121a;
+
+  --accent-rgb: 251, 146, 60;
+  --on-accent: #2b1202;
+  --focus: #ffd166;
+
+  --text: #fff4ee;
+  --text-muted: #c4a099;
+  --border: #5a3644;
+
+  --hero-live: linear-gradient(135deg, #c2410c 0%, #d9480f 45%, #9a3412 100%);
+  --hero-live-shadow: rgba(217, 72, 15, 0.3);
+  --hero-movies: linear-gradient(145deg, #be123c 0%, #d11d4a 45%, #9f1239 100%);
+  --hero-movies-shadow: rgba(209, 29, 74, 0.3);
+  --hero-series: linear-gradient(145deg, #86198f 0%, #9d1fa8 45%, #701a75 100%);
+  --hero-series-shadow: rgba(157, 31, 168, 0.3);
+  --hero-continue: linear-gradient(145deg, #92400e 0%, #a85510 45%, #78350f 100%);
+  --hero-continue-shadow: rgba(168, 85, 16, 0.3);
+}
+
+/* ---------- Rose ---------- */
+[data-theme='rose'] {
+  --bg-rgb: 22, 12, 20;
+  --bg-elevated-rgb: 39, 22, 35;
+  --bg-panel: #371f31;
+  --bg-glow: #4f2142;
+  --thumb-bg: #341e2f;
+  --channel-thumb-bg: #1e111b;
+
+  --accent-rgb: 244, 114, 182;
+  --on-accent: #33071f;
+  --focus: #ffd166;
+
+  --text: #fff2f9;
+  --text-muted: #c39bb3;
+  --border: #55334b;
+
+  --hero-live: linear-gradient(135deg, #be185d 0%, #d02670 45%, #9d174d 100%);
+  --hero-live-shadow: rgba(208, 38, 112, 0.3);
+  --hero-movies: linear-gradient(145deg, #9f1239 0%, #be1f48 45%, #881337 100%);
+  --hero-movies-shadow: rgba(190, 31, 72, 0.3);
+  --hero-series: linear-gradient(145deg, #7e22ce 0%, #8b30db 45%, #6b21a8 100%);
+  --hero-series-shadow: rgba(139, 48, 219, 0.3);
+  --hero-continue: linear-gradient(145deg, #86198f 0%, #9d1fa8 45%, #701a75 100%);
+  --hero-continue-shadow: rgba(157, 31, 168, 0.3);
+}
+
+/* ---------- Slate ---------- */
+[data-theme='slate'] {
+  --bg-rgb: 36, 42, 54;
+  --bg-elevated-rgb: 46, 54, 69;
+  --bg-panel: #3b4558;
+  --bg-glow: #3c4b63;
+  --thumb-bg: #384256;
+  --channel-thumb-bg: #2a3140;
+
+  --accent-rgb: 136, 192, 208;
+  --on-accent: #14232b;
+  --focus: #ebcb8b;
+
+  --text: #eceff4;
+  --text-muted: #aab6c8;
+  --border: #4f5c73;
+
+  --hero-live: linear-gradient(135deg, #3b5f80 0%, #4a7196 45%, #304d68 100%);
+  --hero-live-shadow: rgba(74, 113, 150, 0.3);
+  --hero-movies: linear-gradient(145deg, #7a4a52 0%, #8f5760 45%, #633b42 100%);
+  --hero-movies-shadow: rgba(143, 87, 96, 0.3);
+  --hero-series: linear-gradient(145deg, #65527a 0%, #77618f 45%, #514162 100%);
+  --hero-series-shadow: rgba(119, 97, 143, 0.3);
+  --hero-continue: linear-gradient(145deg, #40685f 0%, #4c7a70 45%, #33544d 100%);
+  --hero-continue-shadow: rgba(76, 122, 112, 0.3);
+}
+
+/* ---------- High contrast ---------- */
+[data-theme='contrast'] {
+  --bg-rgb: 0, 0, 0;
+  --bg-elevated-rgb: 0, 0, 0;
+  --bg-panel: #000;
+  --bg-glow: #000;
+  --thumb-bg: #1a1a1a;
+  --channel-thumb-bg: #1a1a1a;
+
+  --accent-rgb: 0, 229, 255;
+  --on-accent: #000;
+  --focus: #ffea00;
+
+  --text: #fff;
+  --text-muted: #dedede;
+  --border: #a0a0a0;
+
+  --danger: #ff6b6b;
+  --danger-bg: #000;
+  --danger-text: #ff9d9d;
+
+  --hero-live: linear-gradient(135deg, #0048c8 0%, #0048c8 100%);
+  --hero-live-shadow: transparent;
+  --hero-movies: linear-gradient(135deg, #a82300 0%, #a82300 100%);
+  --hero-movies-shadow: transparent;
+  --hero-series: linear-gradient(135deg, #7a1fc2 0%, #7a1fc2 100%);
+  --hero-series-shadow: transparent;
+  --hero-continue: linear-gradient(135deg, #00703c 0%, #00703c 100%);
+  --hero-continue-shadow: transparent;
+}
+
+/* ---------- Built from the palette above; themes do not set these ---------- */
+:root,
+[data-theme] {
+  --bg: rgb(var(--bg-rgb));
+  --bg-elevated: rgb(var(--bg-elevated-rgb));
+  --accent: rgb(var(--accent-rgb));
+
+  --card-glass: rgba(var(--bg-elevated-rgb), 0.92);
+  --toast-bg: rgba(var(--bg-elevated-rgb), 0.96);
+  --content-veil: rgba(var(--bg-rgb), 0.82);
+
+  --accent-soft: rgba(var(--accent-rgb), 0.15);
+  --accent-soft-strong: rgba(var(--accent-rgb), 0.18);
+  --accent-badge: rgba(var(--accent-rgb), 0.2);
+  --accent-focus-fill: rgba(var(--accent-rgb), 0.22);
+
+  --tint-faint: rgba(var(--tint-rgb), 0.06);
+  --tint-soft: rgba(var(--tint-rgb), 0.08);
+  --tint-border: rgba(var(--tint-rgb), 0.14);
+  --tint-track: rgba(var(--tint-rgb), 0.15);
+}
+
+/* ---------- On top of video, artwork and hero tiles: the same in every theme ---------- */
+:root {
+  --shadow: rgba(0, 0, 0, 0.45);
+  --modal-scrim: rgba(0, 0, 0, 0.72);
+
+  --on-media: #fff;
+  --on-media-muted: #c8d0d8;
+  --on-media-time: #d0d7de;
+  --media-text-shadow: rgba(0, 0, 0, 0.6);
+  --poster-fade: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
+  --hero-sheen: linear-gradient(120deg, rgba(255, 255, 255, 0.12), transparent 45%);
+
+  --video-bg: #000;
+  --player-shade: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.72) 0%,
+    transparent 24%,
+    transparent 55%,
+    rgba(0, 0, 0, 0.82) 100%
+  );
+  --player-buffer-bg: rgba(0, 0, 0, 0.65);
+  --player-control-bg: rgba(0, 0, 0, 0.45);
+  --player-control-border: rgba(255, 255, 255, 0.22);
+  --player-play-border: rgba(255, 255, 255, 0.85);
+  --player-track: rgba(255, 255, 255, 0.28);
+  --player-chip-bg: rgba(255, 255, 255, 0.12);
+  --player-chip-border: rgba(255, 255, 255, 0.28);
+  --player-focus: #ffd166;
+}
+
+/* Player accents follow the theme, but must stay readable over video on Light */
+:root,
+[data-theme] {
+  --player-accent: var(--accent);
+  --player-on-accent: var(--on-accent);
+  --player-play-bg: rgba(var(--accent-rgb), 0.92);
+  --player-chip-focus-bg: rgba(var(--accent-rgb), 0.35);
+  --player-badge-bg: rgba(var(--accent-rgb), 0.2);
+}
+
+:root:not([data-theme]),
+[data-theme='midnight'] {
+  --player-on-accent: #fff;
+}
+
+[data-theme='light'] {
+  --player-accent: #34c46a;
+  --player-chip-focus-bg: rgba(52, 196, 106, 0.35);
+  --player-badge-bg: rgba(52, 196, 106, 0.2);
+}

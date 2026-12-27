@@ -3,8 +3,10 @@ import { clearAllUserData } from '../storage/session';
 import { focusFirst } from '../navigation/focus';
 import { toast } from '../components/Toast';
 import ScreenHeader from '../components/ScreenHeader';
+import { getSavedTheme, themeLabel } from '../theme/themes';
+import './Settings.css';
 
-export default function Settings({ session, onBack, onLogout }) {
+export default function Settings({ session, onBack, onOpenThemes, onEditLogin, onLogout }) {
   useEffect(() => {
     focusFirst();
   }, []);
@@ -12,57 +14,75 @@ export default function Settings({ session, onBack, onLogout }) {
   const info = session?.userInfo || {};
 
   return (
-    <div className="screen">
+    <div className="screen settings-screen">
       <ScreenHeader title="Settings" subtitle={session.playlistName} onBack={onBack} />
 
-      <div style={{ padding: '24px 48px', maxWidth: 900 }}>
-        <div
-          style={{
-            background: 'var(--bg-elevated)',
-            borderRadius: 12,
-            border: '1px solid var(--border)',
-            padding: 28,
-            marginBottom: 28,
-            fontSize: 24,
-            lineHeight: 1.6,
-          }}
-        >
-          <div>
-            <strong>Server:</strong> {session.server}
+      <div className="settings-body">
+        <section className="settings-section">
+          <h2>Theme</h2>
+          <div className="settings-actions" data-focus-row>
+            <button
+              type="button"
+              className="btn focusable"
+              data-focusable="true"
+              onClick={onOpenThemes}
+            >
+              Change theme
+            </button>
           </div>
-          <div>
-            <strong>Username:</strong> {session.username}
-          </div>
-          <div>
-            <strong>Status:</strong> {info.status || info.auth || '—'}
-          </div>
-          <div>
-            <strong>Expiry:</strong>{' '}
-            {info.exp_date
-              ? new Date(Number(info.exp_date) * 1000).toLocaleString()
-              : '—'}
-          </div>
-          <div>
-            <strong>Connections:</strong> {info.active_cons || '—'} / {info.max_connections || '—'}
-          </div>
-        </div>
+          <p className="settings-note">Now using {themeLabel(getSavedTheme())}</p>
+        </section>
 
-        <button
-          type="button"
-          className="btn danger focusable"
-          data-focusable="true"
-          style={{ minWidth: 320 }}
-          onClick={() => {
-            clearAllUserData();
-            toast('Logged out', 'success');
-            onLogout();
-          }}
-        >
-          Logout &amp; clear account data
-        </button>
-        <p style={{ marginTop: 16, color: 'var(--text-muted)', fontSize: 22 }}>
-          Removes saved credentials, favorites, and checkpoints from this TV.
-        </p>
+        <section className="settings-section">
+          <h2>Account</h2>
+          <div className="settings-account">
+            <div>
+              <strong>Server:</strong> {session.server}
+            </div>
+            <div>
+              <strong>Username:</strong> {session.username}
+            </div>
+            <div>
+              <strong>Status:</strong> {info.status || info.auth || '—'}
+            </div>
+            <div>
+              <strong>Expiry:</strong>{' '}
+              {info.exp_date
+                ? new Date(Number(info.exp_date) * 1000).toLocaleString()
+                : '—'}
+            </div>
+            <div>
+              <strong>Connections:</strong> {info.active_cons || '—'} / {info.max_connections || '—'}
+            </div>
+          </div>
+
+          <div className="settings-actions" data-focus-row>
+            <button
+              type="button"
+              className="btn focusable"
+              data-focusable="true"
+              onClick={onEditLogin}
+            >
+              Edit login
+            </button>
+            <button
+              type="button"
+              className="btn danger focusable"
+              data-focusable="true"
+              onClick={() => {
+                clearAllUserData();
+                toast('Logged out', 'success');
+                onLogout();
+              }}
+            >
+              Logout &amp; clear account data
+            </button>
+          </div>
+          <p className="settings-note">
+            Edit login keeps your favorites and watch progress. Logout removes them, along with
+            the saved login, from this TV.
+          </p>
+        </section>
       </div>
     </div>
   );

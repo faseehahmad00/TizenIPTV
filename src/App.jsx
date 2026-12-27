@@ -13,9 +13,10 @@ import SeriesDetail from './screens/SeriesDetail';
 import Search from './screens/Search';
 import Favorites from './screens/Favorites';
 import Settings from './screens/Settings';
+import Themes from './screens/Themes';
 import ContinueWatching from './screens/ContinueWatching';
 import { authenticate, createXtreamClient } from './api/xtream';
-import { getSession, clearSession } from './storage/session';
+import { getSession } from './storage/session';
 import { bindRemoteKeys, focusFirst } from './navigation/focus';
 import { CatalogProvider, useCatalog } from './catalog/CatalogContext';
 import { registerWatching } from './storage/checkpoints';
@@ -46,7 +47,7 @@ function exitApp() {
   }
 }
 
-function AuthedApp({ session, client, onLogout }) {
+function AuthedApp({ session, client, onSessionChange, onLogout }) {
   const catalog = useCatalog();
   const [screen, setScreen] = useState('home');
   const [seriesItem, setSeriesItem] = useState(null);
@@ -359,7 +360,27 @@ function AuthedApp({ session, client, onLogout }) {
       ) : null}
 
       {screen === 'settings' ? (
-        <Settings session={session} onBack={goBack} onLogout={onLogout} />
+        <Settings
+          session={session}
+          onBack={goBack}
+          onOpenThemes={() => navigateTo('themes')}
+          onEditLogin={() => navigateTo('editLogin')}
+          onLogout={onLogout}
+        />
+      ) : null}
+
+      {screen === 'themes' ? <Themes onBack={goBack} /> : null}
+
+      {screen === 'editLogin' ? (
+        <Login
+          editing
+          initial={session}
+          onBack={goBack}
+          onSuccess={(s) => {
+            onSessionChange(s);
+            goBack();
+          }}
+        />
       ) : null}
 
       {playerItem ? (
@@ -391,9 +412,16 @@ function AuthedApp({ session, client, onLogout }) {
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [session, setSession] = useState(null);
+  /** Saved login that did not sign in at startup: shown in the form to correct or retry */
+  const [failedLogin, setFailedLogin] = useState(null);
   const [loginExitConfirm, setLoginExitConfirm] = useState(false);
 
-  const client = useMemo(() => (session ? createXtreamClient(session) : null), [session]);
+  // Renaming the playlist must not reload the catalog, so depend on the login only
+  const { server, username, password } = session || {};
+  const client = useMemo(
+    () => (server ? createXtreamClient({ server, username, password }) : null),
+    [server, username, password]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -412,8 +440,10 @@ export default function App() {
           serverInfo: data.server_info || saved.serverInfo,
         });
       } catch (e) {
-        clearSession();
-        if (!cancelled) toast('Session expired — please login again', 'error');
+        if (!cancelled) {
+          setFailedLogin(saved);
+          toast(`Could not sign in: ${e.message || 'unknown error'}. Check your login.`, 'error');
+        }
       } finally {
         if (!cancelled) setBooting(false);
       }
@@ -438,6 +468,8 @@ export default function App() {
     }
   }, []);
 
+  const requestLoginExit = useCallback(() => setLoginExitConfirm(true), []);
+
   if (booting) {
     return (
       <>
@@ -451,8 +483,12 @@ export default function App() {
     return (
       <>
         <Login
-          onSuccess={(s) => setSession(s)}
-          onRequestExit={() => setLoginExitConfirm(true)}
+          initial={failedLogin}
+          onSuccess={(s) => {
+            setFailedLogin(null);
+            setSession(s);
+          }}
+          onBack={requestLoginExit}
         />
         <ToastHost />
         {loginExitConfirm ? (
@@ -468,8 +504,14 @@ export default function App() {
   return (
     <>
       <ToastHost />
-      <CatalogProvider client={client} enabled>
-        <AuthedApp session={session} client={client} onLogout={() => setSession(null)} />
+      {/* A changed login starts over with an empty catalog, so no old channels remain */}
+      <CatalogProvider key={JSON.stringify([server, username, password])} client={client} enabled>
+        <AuthedApp
+          session={session}
+          client={client}
+          onSessionChange={setSession}
+          onLogout={() => setSession(null)}
+        />
       </CatalogProvider>
     </>
   );
