@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authenticate } from '../api/xtream';
 import { normalizeServerUrl, saveSession } from '../storage/session';
 import { toast } from '../components/Toast';
@@ -15,6 +15,14 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
   const [username, setUsername] = useState(initial?.username || '');
   const [password, setPassword] = useState(initial?.password || '');
   const [loading, setLoading] = useState(false);
+  const openRef = useRef(true);
+
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => focusFirst(), 40);
@@ -74,6 +82,7 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
 
   async function handleSubmit(e) {
     e?.preventDefault?.();
+    if (loading) return;
     if (!playlistName.trim() || !server.trim() || !username.trim() || !password) {
       toast('Please fill in all fields', 'error');
       return;
@@ -82,6 +91,8 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
     try {
       const normalized = normalizeServerUrl(server);
       const data = await authenticate(normalized, username.trim(), password);
+      // Left with Back or Cancel while connecting: nothing changes
+      if (!openRef.current) return;
       const session = {
         playlistName: playlistName.trim(),
         server: normalized,
@@ -95,7 +106,9 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
       toast(editing ? 'Login updated' : 'Logged in successfully', 'success');
       onSuccess(session);
     } catch (err) {
-      toast(err.message || 'Login failed', 'error');
+      if (!openRef.current) return;
+      const message = err.message || 'Login failed';
+      toast(err.isAuthError ? message : `${message}. Check the server address.`, 'error');
     } finally {
       setLoading(false);
     }
@@ -174,7 +187,6 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
           type="submit"
           className="btn primary focusable login-submit"
           data-focusable="true"
-          disabled={loading}
         >
           {loading ? 'Connecting…' : editing ? 'Save changes' : 'Login'}
         </button>
