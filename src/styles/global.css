@@ -382,15 +382,22 @@ img {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 28px 10px 8px;
+  padding: 20px 10px 8px;
   font-size: 16px;
   line-height: 1.25;
-  max-height: 3.2em;
-  overflow: hidden;
   color: var(--on-media);
   text-align: left;
   background: var(--poster-fade);
   box-sizing: border-box;
+}
+
+/* Two lines, then "…". The space on top is for tall letters, such as Urdu */
+.poster-card .title-text {
+  padding-top: 8px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .poster-card .meta {

@@ -25,7 +25,7 @@ export function PosterCard({
           }}
         />
         <div className="title-bar" title={title}>
-          {title}
+          <div className="title-text">{title}</div>
         </div>
       </div>
       {subtitle ? (
