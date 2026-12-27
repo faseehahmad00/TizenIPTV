@@ -9,7 +9,6 @@ import {
   sanitizeText,
 } from '../player/diagnostics';
 import { storageKey } from '../storage/keys';
-import { toast } from './Toast';
 import { Icon } from './Icons';
 import './Player.css';
 
@@ -191,6 +190,22 @@ export default function Player({
     if (p) setPaused(!p.isPlaying());
   }, []);
 
+  /** Set once every retry has failed: starts over at the same place */
+  const tryAgainRef = useRef(null);
+
+  const togglePlay = useCallback(() => {
+    if (tryAgainRef.current) {
+      tryAgainRef.current();
+      return;
+    }
+    const p = playerRef.current;
+    if (!p) return;
+    const wasPlaying = p.isPlaying();
+    p.togglePlay();
+    syncPaused();
+    if (wasPlaying) persistProgressRef.current(true);
+  }, [syncPaused]);
+
   const setPct = useCallback((pct) => {
     const clamped = Math.max(0, Math.min(100, pct));
     sliderPctRef.current = clamped;
@@ -319,13 +334,10 @@ export default function Player({
         const d = Math.max(durationRef.current || 0, durationUiRef.current || 0);
         const aliveMs = Date.now() - (openedAtRef.current || 0);
 
-        // Ignore bogus onstreamcompleted early (common with some Xtream/AVPlay streams)
-        if (aliveMs < 20000 && !isNearlyFinished(t, d)) {
-          try {
-            persistProgressRef.current(true);
-          } catch (_) {
-            /* ignore */
-          }
+        // Early ones can be bogus (common with some Xtream/AVPlay streams), and a channel has no end
+        if (it?.live || (aliveMs < 20000 && !isNearlyFinished(t, d))) {
+          persistProgressRef.current(true);
+          checkStopped();
           return;
         }
 
@@ -481,13 +493,29 @@ export default function Player({
           }
         }
       }
-      setRetryLabel('');
       setBuffering(false);
+      setPaused(true);
       retrying = false;
-      toast(sanitizeText(lastError) || 'Playback failed after 3 retries', 'error');
+      tryAgainRef.current = start;
+      const what = item.live ? 'channel' : 'video';
+      setRetryLabel(
+        `Could not play this ${what}: ${sanitizeText(lastError)}\nPress OK to try again or Back to leave`
+      );
+      bumpControls();
+      focusPlay();
     }
 
-    (async () => {
+    /** The TV says it is over before the end. The connection was lost, unless the clock still runs */
+    function checkStopped() {
+      const stoppedAt = currentRef.current;
+      setTimeout(() => {
+        if (!cancelled && currentRef.current < stoppedAt + 1) runRetries('The stream stopped');
+      }, 3000);
+    }
+
+    async function start() {
+      tryAgainRef.current = null;
+      retriesUsed = 0;
       setRetryLabel('');
       setBuffering(true);
       try {
@@ -498,7 +526,8 @@ export default function Player({
       } catch (e) {
         if (!cancelled) await runRetries(e?.message || 'Failed to start playback');
       }
-    })();
+    }
+    start();
 
     const focusPlay = () => setTimeout(() => focusSelector('[data-player-play="true"]'), 50);
 
@@ -547,10 +576,7 @@ export default function Player({
           el.click();
           return;
         }
-        const wasPlaying = controller.isPlaying();
-        controller.togglePlay();
-        syncPaused();
-        if (wasPlaying) persistProgressRef.current(true);
+        togglePlay();
       },
       onMedia: (code) => {
         bumpControls();
@@ -559,17 +585,13 @@ export default function Player({
         } else if (code === KEY.CH_UP || code === KEY.CH_DOWN) {
           if (item.live) switchChannelRef.current(code === KEY.CH_UP ? 1 : -1);
         } else if (code === KEY.PLAY) {
-          controller.play();
-          setPaused(false);
+          if (!controller.isPlaying()) togglePlay();
         } else if (code === KEY.PAUSE) {
           controller.pause();
           setPaused(true);
           persistProgressRef.current(true);
         } else if (code === KEY.PLAY_PAUSE || code === KEY.MEDIA_PLAY_PAUSE) {
-          const wasPlaying = controller.isPlaying();
-          controller.togglePlay();
-          syncPaused();
-          if (wasPlaying) persistProgressRef.current(true);
+          togglePlay();
         } else if (code === KEY.STOP) {
           exitPlayerRef.current();
         } else if (code === KEY.FF && !item.live) {
@@ -736,11 +758,7 @@ export default function Player({
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              const p = playerRef.current;
-              const wasPlaying = p?.isPlaying?.();
-              p?.togglePlay();
-              syncPaused();
-              if (wasPlaying) persistProgress(true);
+              togglePlay();
               bumpControls();
             }}
           >

@@ -28,6 +28,8 @@ body.avplay-active .player-backdrop {
   background: var(--player-buffer-bg);
   border-radius: 10px;
   font-size: 28px;
+  text-align: center;
+  white-space: pre-line;
 }
 
 .player-ui {
