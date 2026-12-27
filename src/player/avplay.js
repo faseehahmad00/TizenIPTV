@@ -169,9 +169,10 @@ export function createPlayerController({
       seekStickyUntil = 0;
     }
     if (resuming) {
-      // It was told where to start but plays from somewhere else: ask once more, now it plays
       resuming = false;
-      if (Math.abs(sec - seekTargetSec) > 2.5) {
+      // Seeks land up to about 10 s early, on a full picture. Further off means that the TV did not
+      // use the place it was given to start at: ask once more, now it plays
+      if (seekTargetSec - sec > 15) {
         seekTo(seekTargetSec);
         return;
       }
