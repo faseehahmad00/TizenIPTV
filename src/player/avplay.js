@@ -17,13 +17,39 @@ function hasAvplay() {
   return typeof window !== 'undefined' && window.webapis && window.webapis.avplay;
 }
 
-export function setAvplayPageTransparent(active) {
+/**
+ * AVPlay draws its picture behind the page. Samsung's guide asks for this element where the
+ * video goes, placed before open(), so that the TV lets the picture through there.
+ */
+let avplayObject = null;
+
+export function setAvplayPageTransparent(active, rect = FULL_SCREEN_RECT) {
   try {
     const method = active ? 'add' : 'remove';
     document.body.classList[method]('avplay-active');
     document.documentElement.classList[method]('avplay-active');
     const root = document.getElementById('root');
     if (root) root.classList[method]('avplay-active');
+
+    if (!active) {
+      if (avplayObject) avplayObject.remove();
+      avplayObject = null;
+      return;
+    }
+    if (!avplayObject) {
+      avplayObject = document.createElement('object');
+      avplayObject.type = 'application/avplayer';
+      document.body.appendChild(avplayObject);
+    }
+    Object.assign(avplayObject.style, {
+      position: 'fixed',
+      zIndex: '-1', // under the controls, which must keep the highlight and the keys
+      pointerEvents: 'none',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    });
   } catch (_) {
     /* ignore */
   }
@@ -448,7 +474,7 @@ export function createPlayerController({
     seekTargetSec = lastKnownTime;
 
     if (mode === 'avplay') {
-      setAvplayPageTransparent(true);
+      setAvplayPageTransparent(true, displayRect());
       closeAvplayQuiet();
 
       const avplay = window.webapis.avplay;
