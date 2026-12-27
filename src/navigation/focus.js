@@ -118,10 +118,12 @@ function focusEl(el) {
   return el;
 }
 
+function canFocus(el) {
+  return el.getAttribute('data-focusable') === 'true' && !el.hasAttribute('disabled') && isVisible(el);
+}
+
 export function getFocusables(root = activeRoot()) {
-  return Array.from(root.querySelectorAll('[data-focusable="true"]')).filter(
-    (el) => !el.hasAttribute('disabled') && isVisible(el)
-  );
+  return Array.from(root.querySelectorAll('[data-focusable="true"]')).filter(canFocus);
 }
 
 function overlapAxis(a0, a1, b0, b1) {
@@ -171,9 +173,8 @@ function moveFocusInPosterGrid(dir, current) {
   const grid = current.closest?.('.grid');
   if (!grid) return undefined;
 
-  const items = Array.from(grid.querySelectorAll('[data-focusable="true"]')).filter(
-    (el) => !el.hasAttribute('disabled') && isVisible(el)
-  );
+  // All cards of a grid can be chosen. Measuring each of them takes long in a big list
+  const items = Array.from(grid.querySelectorAll('[data-focusable="true"]'));
   const idx = items.indexOf(current);
   if (idx < 0 || items.length < 2) return undefined;
 
@@ -219,25 +220,23 @@ function moveFocusInPosterGrid(dir, current) {
 }
 
 /**
- * Left/right inside a [data-focus-row] or .row-scroll steps through that row and stops
- * at its ends. Distance scoring alone can jump to a button in the row below.
+ * Left/right inside a [data-focus-row] or .row-scroll, and up/down inside a
+ * [data-focus-column], step through it and stop at its ends. Distance scoring alone can
+ * jump to a button beside it. Up from the top of a column goes on to the page header.
  */
 function moveFocusInRow(dir, current) {
-  if (dir !== 'left' && dir !== 'right') return undefined;
-  const row = current.closest?.('[data-focus-row], .row-scroll');
+  const sideways = dir === 'left' || dir === 'right';
+  const row = current.closest?.(sideways ? '[data-focus-row], .row-scroll' : '[data-focus-column]');
   if (!row) return undefined;
   const items = getFocusables(row);
-  const next = items[items.indexOf(current) + (dir === 'right' ? 1 : -1)];
-  return next ? focusEl(next) : current;
+  const next = items[items.indexOf(current) + (dir === 'right' || dir === 'down' ? 1 : -1)];
+  if (next) return focusEl(next);
+  return dir === 'up' ? undefined : current;
 }
 
 export function moveFocus(dir, root = activeRoot()) {
-  const items = getFocusables(root);
-  if (!items.length) return null;
-
-  const active = document.activeElement;
-  const current = items.includes(active) ? active : null;
-  if (!current) return focusDefault(root);
+  const current = document.activeElement;
+  if (!current || !root.contains(current) || !canFocus(current)) return focusDefault(root);
 
   const rowResult = moveFocusInRow(dir, current);
   if (rowResult !== undefined) return rowResult;
@@ -252,10 +251,10 @@ export function moveFocus(dir, root = activeRoot()) {
   const skipHeader = (dir === 'left' || dir === 'right') && !current.closest('header');
   let best = null;
   let bestScore = Infinity;
-  for (const el of items) {
+  for (const el of root.querySelectorAll('[data-focusable="true"]')) {
     if (el === current || (skipHeader && el.closest('header'))) continue;
     const s = scoreCandidate(current, el, dir);
-    if (s < bestScore) {
+    if (s < bestScore && canFocus(el)) {
       bestScore = s;
       best = el;
     }

@@ -5,7 +5,7 @@ export function CategoryList({ categories, activeId, onSelect, counts = {}, allC
       : Object.values(counts).reduce((n, v) => n + (Number(v) || 0), 0);
 
   return (
-    <div className="sidebar">
+    <div className="sidebar" data-focus-column>
       <button
         type="button"
         className={`sidebar-item focusable ${activeId == null || activeId === '' ? 'active' : ''}`}
