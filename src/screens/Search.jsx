@@ -3,6 +3,7 @@ import { PosterCard } from '../components/PosterCard';
 import { toast } from '../components/Toast';
 import { focusDefault } from '../navigation/focus';
 import { getCheckpoint } from '../storage/checkpoints';
+import { useCatalog } from '../catalog/CatalogContext';
 import ScreenHeader from '../components/ScreenHeader';
 
 import { storageKey, removeStorageKey } from '../storage/keys';
@@ -39,12 +40,13 @@ function clearRecent() {
 }
 
 export default function Search({ client, onBack, onPlay, onOpenSeries }) {
+  // The lists are already in memory: downloading them again can take many seconds
+  const catalog = useCatalog();
+  const live = catalog.live.allStreams;
+  const movies = catalog.movies.allStreams;
+  const series = catalog.series.allStreams;
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [live, setLive] = useState([]);
-  const [movies, setMovies] = useState([]);
-  const [series, setSeries] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [recent, setRecent] = useState(getRecent);
   const recentTimer = useRef(null);
@@ -81,28 +83,20 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      try {
-        const [l, m, s] = await Promise.all([
-          client.getLiveStreams(''),
-          client.getVodStreams(''),
-          client.getSeries(''),
-        ]);
-        if (cancelled) return;
-        setLive(Array.isArray(l) ? l : []);
-        setMovies(Array.isArray(m) ? m : []);
-        setSeries(Array.isArray(s) ? s : []);
-        setLoaded(true);
-      } catch (e) {
-        toast(e.message || 'Search index failed', 'error');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      const errors = [];
+      await Promise.all(
+        ['live', 'movies', 'series'].map((section) =>
+          catalog.ensureFresh(section).catch((e) => errors.push(e))
+        )
+      );
+      if (cancelled) return;
+      if (errors.length) toast(errors[0].message || 'Search index failed', 'error');
+      setLoaded(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const results = useMemo(() => {
     if (!debounced || debounced.length < 2) {
@@ -149,7 +143,7 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
       </div>
 
       <div className="page-scroll">
-        {loading && !loaded ? <div className="loading">Building search index…</div> : null}
+        {!loaded ? <div className="loading">Building search index…</div> : null}
 
         {!query.trim() && recent.length ? (
           <section style={{ padding: '0 48px' }}>
