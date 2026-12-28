@@ -233,7 +233,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
             ) : null}
             {info?.info?.plot ? <p className="detail-plot">{info.info.plot}</p> : null}
           </div>
-          <div className="sidebar">
+          <div className="sidebar" data-focus-column="active">
             {seasonKeys.map((k) => (
               <button
                 key={k}

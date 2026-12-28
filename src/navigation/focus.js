@@ -223,6 +223,7 @@ function moveFocusInPosterGrid(dir, current) {
  * Left/right inside a [data-focus-row] or .row-scroll, and up/down inside a
  * [data-focus-column], step through it and stop at its ends. Distance scoring alone can
  * jump to a button beside it. Up from the top of a column goes on to the page header.
+ * A [data-focus-column="active"] is entered at its active item, whatever is nearest.
  */
 function moveFocusInRow(dir, current) {
   const sideways = dir === 'left' || dir === 'right';
@@ -259,6 +260,9 @@ export function moveFocus(dir, root = activeRoot()) {
       best = el;
     }
   }
+
+  const column = best?.closest('[data-focus-column="active"]');
+  if (column && !column.contains(current)) best = column.querySelector('.active') || best;
 
   if (best) focusEl(best);
   return best;
