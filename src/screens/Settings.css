@@ -45,7 +45,7 @@
   font-size: 22px;
 }
 
-.settings-playlist {
+.btn.settings-playlist {
   display: flex;
   width: 100%;
   max-width: 1200px;
@@ -53,7 +53,7 @@
   margin-bottom: 12px;
 }
 
-.settings-playlist.active {
+.btn.settings-playlist.active {
   border-color: var(--accent);
 }
 
