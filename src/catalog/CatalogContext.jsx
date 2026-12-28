@@ -125,11 +125,14 @@ export function CatalogProvider({ client, playlist, children }) {
       setSectionRefreshing((s) => ({ ...s, [section]: true }));
       try {
         await download(section);
+        // Also without changes: a category that had to be asked for separately may have failed
+        const bucket = stateRef.current[section];
+        setSection(section, { ...bucket, version: bucket.version + 1 });
       } finally {
         setSectionRefreshing((s) => ({ ...s, [section]: false }));
       }
     },
-    [download]
+    [download, setSection]
   );
 
   /** Waits only if there is nothing to show yet. Lists older than 1 hour refresh behind the page. */
