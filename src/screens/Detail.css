@@ -100,7 +100,7 @@
   text-align: center;
   font-size: 34px;
   font-weight: 700;
-  color: var(--on-media-muted);
+  color: var(--text-muted);
 }
 
 .episode-info {
