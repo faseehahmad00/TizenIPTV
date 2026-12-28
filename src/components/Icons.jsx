@@ -105,6 +105,12 @@ export function Icon({ name, size = 28, className = '' }) {
           <path d="M17 6v12" {...stroke} />
         </svg>
       );
+    case 'check':
+      return (
+        <svg {...common}>
+          <path d="M5 13l5 5L20 7" {...stroke} />
+        </svg>
+      );
     case 'live':
       return (
         <svg {...common}>

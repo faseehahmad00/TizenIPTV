@@ -3,8 +3,10 @@ import { toast } from '../components/Toast';
 import Loader from '../components/Loader';
 import { isFavorite, toggleFavorite } from '../storage/favorites';
 import { getCheckpoint, getSeriesContinue, formatResumeLabel } from '../storage/checkpoints';
+import { isWatched } from '../storage/watched';
 import { focusSelector } from '../navigation/focus';
 import ScreenHeader from '../components/ScreenHeader';
+import EpisodeRow from '../components/EpisodeRow';
 import { Poster } from '../components/PosterCard';
 import './Detail.css';
 
@@ -67,6 +69,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
       getSeriesContinue(series.series_id)
     );
   }, [series.series_id]);
+  const listRef = useRef(null);
   const [continueCp, setContinueCp] = useState(findContinue);
 
   useEffect(() => {
@@ -131,16 +134,31 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
     [episodes, seasonKey, series, client]
   );
 
-  function playEpisode(index, startAt = 0) {
-    const item = playlist[index];
-    if (!item) return;
-    pickedRef.current = null;
-    onPlay({
-      ...item,
-      playlist,
-      playlistIndex: index,
-      startAt: startAt || 0,
+  /** Read again after the player closes */
+  const progress = useMemo(
+    () =>
+      playlist.map((item) => ({
+        checkpoint: getCheckpoint('episode', item.id, item.extra),
+        watched: isWatched(item.id),
+      })),
+    [playlist, resumeTick] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  /**
+   * Plays on from this episode into the next seasons. Season 0 holds specials, which are
+   * neither before the first season nor after the last.
+   */
+  function playFrom(season, index, startAt) {
+    const seasons =
+      Number(season) === 0 ? [season] : seasonKeys.filter((k) => Number(k) !== 0);
+    const list = [];
+    let start = 0;
+    seasons.forEach((k) => {
+      if (String(k) === String(season)) start = list.length + index;
+      list.push(...buildPlaylist(info.episodes[k], k, series, client));
     });
+    pickedRef.current = null;
+    onPlay({ ...list[start], playlist: list, playlistIndex: start, startAt });
   }
 
   function continuePlaying() {
@@ -149,20 +167,12 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
     // Found by its id, because the server may have moved it to another season since
     const isSaved = (ep) => String(ep.id) === String(cont.id);
     const season = seasonKeys.find((k) => info.episodes[k].some(isSaved));
-    const list = season ? buildPlaylist(info.episodes[season], season, series, client) : [];
-    const index = list.findIndex(isSaved);
-    if (index < 0) {
+    if (season == null) {
       toast('Could not find saved episode', 'error');
       return;
     }
     if (String(seasonKey) !== season) setSeasonKey(season);
-    pickedRef.current = null;
-    onPlay({
-      ...list[index],
-      playlist: list,
-      playlistIndex: index,
-      startAt: cont.position || 0,
-    });
+    playFrom(season, info.episodes[season].findIndex(isSaved), cont.position || 0);
   }
 
   const canContinue = !!continueCp;
@@ -236,19 +246,18 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
               </button>
             ))}
           </div>
-          <div className="episode-list">
+          <div className="episode-list" ref={listRef}>
             {episodes.map((ep, index) => (
-              <button
+              <EpisodeRow
                 key={ep.id}
-                type="button"
-                className="btn focusable episode-item"
-                data-focusable="true"
-                data-detail-play={!canContinue && index === 0 ? 'true' : undefined}
-                onClick={() => playEpisode(index, 0)}
-              >
-                E{ep.episode_num || index + 1}
-                {ep.title || ep.name ? ` · ${ep.title || ep.name}` : ''}
-              </button>
+                episode={ep}
+                number={playlist[index].episodeNum}
+                checkpoint={progress[index].checkpoint}
+                watched={progress[index].watched}
+                listRef={listRef}
+                playFirst={!canContinue && index === 0}
+                onClick={() => playFrom(seasonKey, index, 0)}
+              />
             ))}
             {!episodes.length ? <div className="empty">No episodes</div> : null}
           </div>

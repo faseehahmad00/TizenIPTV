@@ -7,8 +7,9 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 ## Features
 
 - **Live TV** by category, with channel switching from the player
-- **Now and next** for the highlighted channel, if your provider sends a program guide
-- **Movies and series** with detail pages, seasons and episodes
+- **Now and next** for the highlighted channel and in the player, if your provider sends a program guide
+- **Movies and series** with detail pages, seasons and episodes; each episode shows its picture, length, progress and whether you watched it
+- **Next episode** starts after a countdown, also into the next season, unless you cancel it
 - **Continue watching**, which resumes movies and episodes where you stopped
 - **Quick start**: Home opens at once from the lists saved on the TV, which are refreshed in the background
 - **Several playlists**: save more than one login and switch between them in Settings; each has its own favorites and watch progress
@@ -16,6 +17,7 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 - **Favorites**
 - **Themes**: 10 color themes in Settings, each with a full-screen preview before you apply it
 - **Editable login**: change the server, username or password without losing favorites or watch progress
+- **Audio and subtitles**: choose a track in the player when the video has several
 - **Samsung AVPlay** playback on the TV, with an HTML5 video fallback elsewhere
 - **Remote control navigation**, including the media, channel and color keys; hold an arrow to keep moving
 - **Format fallback**: if a movie or episode does not open, the app tries the other formats your provider may offer
