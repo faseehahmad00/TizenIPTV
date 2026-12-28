@@ -58,7 +58,9 @@ export default function Movies({ onBack, onOpenMovie }) {
         if (!cancelled) setStreams(list);
       } catch (e) {
         if (!cancelled) {
-          setError(e.message || 'Failed to load movies');
+          setError(
+            `Could not load this category: ${e.message || 'unknown error'}. Choose Refresh to try again.`
+          );
           setStreams([]);
         }
       } finally {
