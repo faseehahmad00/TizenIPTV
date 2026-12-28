@@ -438,6 +438,7 @@ function AuthedApp({
 
       {playerItem ? (
         <Player
+          client={client}
           item={playerItem}
           startPosition={Number(playerItem.startAt) || 0}
           onClose={() => {

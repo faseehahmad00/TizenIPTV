@@ -10,6 +10,7 @@ import {
 } from '../player/diagnostics';
 import { storageKey } from '../storage/keys';
 import { Icon } from './Icons';
+import NowNext from './NowNext';
 import NextEpisodeCard from './NextEpisodeCard';
 import TrackMenu from './TrackMenu';
 import { toast } from './Toast';
@@ -57,6 +58,7 @@ function sleep(ms) {
 }
 
 export default function Player({
+  client,
   item,
   startPosition = 0,
   onClose,
@@ -1035,29 +1037,34 @@ export default function Player({
               </div>
             </>
           ) : (
-            <div className="player-transport player-live-transport" data-focus-row>
-              <span className="badge">LIVE</span>
-              <button
-                type="button"
-                className="player-chip focusable"
-                data-focusable="true"
-                disabled={!hasPrevCh}
-                aria-label="Previous channel"
-                onClick={() => switchChannel(-1)}
-              >
-                <Icon name="prev" size={26} />
-              </button>
-              <button
-                type="button"
-                className="player-chip focusable"
-                data-focusable="true"
-                disabled={!hasNextCh}
-                aria-label="Next channel"
-                onClick={() => switchChannel(1)}
-              >
-                <Icon name="next" size={26} />
-              </button>
-            </div>
+            <>
+              <div className="player-guide">
+                <NowNext compact client={client} streamId={item.id} />
+              </div>
+              <div className="player-transport player-live-transport" data-focus-row>
+                <span className="badge">LIVE</span>
+                <button
+                  type="button"
+                  className="player-chip focusable"
+                  data-focusable="true"
+                  disabled={!hasPrevCh}
+                  aria-label="Previous channel"
+                  onClick={() => switchChannel(-1)}
+                >
+                  <Icon name="prev" size={26} />
+                </button>
+                <button
+                  type="button"
+                  className="player-chip focusable"
+                  data-focusable="true"
+                  disabled={!hasNextCh}
+                  aria-label="Next channel"
+                  onClick={() => switchChannel(1)}
+                >
+                  <Icon name="next" size={26} />
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
