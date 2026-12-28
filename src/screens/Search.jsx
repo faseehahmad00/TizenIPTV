@@ -10,6 +10,8 @@ import { playlistKey } from '../storage/session';
 const recentKey = () => playlistKey('search_recent');
 /** Only commit a recent entry after typing has fully stopped */
 const RECENT_COMMIT_MS = 1400;
+/** Per section */
+const MAX_RESULTS = 24;
 
 function getRecent() {
   try {
@@ -102,8 +104,14 @@ export default function Search({ client, onBack, onPlay, onOpenSeries }) {
       return { live: [], movies: [], series: [] };
     }
     const q = debounced.toLowerCase();
-    const filterName = (arr) =>
-      (arr || []).filter((x) => (x.name || '').toLowerCase().includes(q)).slice(0, 24);
+    // Stops at enough results: going through a big list for every letter takes long on a TV
+    const filterName = (list) => {
+      const found = [];
+      for (let i = 0; i < list.length && found.length < MAX_RESULTS; i++) {
+        if ((list[i].name || '').toLowerCase().includes(q)) found.push(list[i]);
+      }
+      return found;
+    };
     return {
       live: filterName(live),
       movies: filterName(movies),
