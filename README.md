@@ -14,6 +14,7 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 - **Favorites**
 - **Themes**: 10 color themes in Settings, each with a full-screen preview before you apply it
 - **Editable login**: change the server, username or password without losing favorites or watch progress
+- **Audio and subtitles**: choose a track in the player when the video has several
 - **Samsung AVPlay** playback on the TV, with an HTML5 video fallback elsewhere
 - **Remote control navigation**, including the media, channel and color keys; hold an arrow to keep moving
 - **Format fallback**: if a movie or episode does not open, the app tries the other formats your provider may offer

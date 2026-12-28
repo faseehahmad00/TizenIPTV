@@ -4,6 +4,7 @@
  */
 
 import { createPlaybackDiagnostics, detectUrlKind } from './diagnostics';
+import { findChoice, readAvplayTracks, readVideoTracks, subtitleText } from './tracks';
 
 /**
  * The TV has a single AVPlay engine, shared by every controller. The latest open() owns
@@ -69,14 +70,28 @@ function allowScreensaver(allowed) {
 const PREPARE_TIMEOUT_MS = 18000;
 const SEEK_LOCK_MS = 5000;
 const SEEK_STICKY_MS = 10000;
+/** How often the tracks are asked for after a start: some streams only list them after a moment */
+const TRACK_READS = 20;
+/** For a subtitle that comes without a time to show it */
+const SUBTITLE_SEC = 6;
 
-/** displayRect returns where the video goes, in 1920x1080 coordinates. Default: full screen. */
+const NO_TRACKS = { audio: [], text: [] };
+
+/**
+ * displayRect returns where the video goes, in 1920x1080 coordinates. Default: full screen.
+ * trackChoices holds what was chosen in selectTrack: { audio, text }, each { index, language }.
+ * Pass the same object to the next controller to keep the choice.
+ */
 export function createPlayerController({
   onBuffering,
   onError,
   onEnded,
   onTimeUpdate,
   onDiagnostics,
+  onTracks,
+  onTrackRefused,
+  onSubtitle,
+  trackChoices = {},
   displayRect = () => FULL_SCREEN_RECT,
 } = {}) {
   const mode = hasAvplay() ? 'avplay' : 'html5';
@@ -124,6 +139,148 @@ export function createPlayerController({
   let resuming = false;
   /** True while another app is on screen and AVPlay has given up the TV's video hardware */
   let suspended = false;
+
+  let tracks = NO_TRACKS;
+  /** Index of the playing audio track and of the subtitles shown; null for unknown or off */
+  let selected = { audio: null, text: null };
+  let trackReadsLeft = 0;
+  /** Kinds of tracks whose choice has yet to be handed to the engine */
+  let pendingTracks = [];
+  let subtitleUntil = 0;
+
+  function emitTracks() {
+    if (onTracks) onTracks({ ...tracks, selected: { ...selected } });
+  }
+
+  function showSubtitle(text, seconds) {
+    subtitleUntil = text ? lastKnownTime + (seconds > 0 ? seconds : SUBTITLE_SEC) : 0;
+    if (onSubtitle) onSubtitle(text);
+  }
+
+  function resetTracks() {
+    tracks = NO_TRACKS;
+    selected = { audio: null, text: null };
+    trackReadsLeft = TRACK_READS;
+    pendingTracks = [];
+    showSubtitle('');
+    emitTracks();
+  }
+
+  /** The audio track that plays, or null when the TV does not tell */
+  function playingAudio() {
+    if (mode === 'avplay') {
+      const current = Array.prototype.find.call(
+        window.webapis.avplay.getCurrentStreamInfo() || [],
+        (info) => info && info.type === 'AUDIO' && Number(info.index) >= 0
+      );
+      return current ? Number(current.index) : null;
+    }
+    const on = tracks.audio.find((t) => videoEl.audioTracks[t.index].enabled);
+    return on ? on.index : null;
+  }
+
+  function readTracks() {
+    if (trackReadsLeft <= 0) return;
+    trackReadsLeft -= 1;
+    try {
+      const next =
+        mode === 'avplay'
+          ? readAvplayTracks(window.webapis.avplay.getTotalTrackInfo())
+          : readVideoTracks(videoEl);
+      if (next.audio.length === tracks.audio.length && next.text.length === tracks.text.length) return;
+      tracks = next;
+      selected.audio = playingAudio();
+      ['audio', 'text'].forEach((kind) => {
+        if (trackChoices[kind] && findChoice(tracks[kind], trackChoices[kind])) addPending(kind);
+      });
+      // Samsung: with several audio tracks the app must pick one, or there may be no sound
+      if (selected.audio == null && tracks.audio.length > 1) addPending('audio');
+      emitTracks();
+    } catch (e) {
+      diagnostics.log('tracks-failed', e);
+    }
+  }
+
+  function addPending(kind) {
+    if (pendingTracks.indexOf(kind) < 0) pendingTracks.push(kind);
+  }
+
+  /** Audio can only be switched while playing, subtitles also while paused, neither during a seek */
+  function canSwitch(kind) {
+    if (seeking || suspended || !prepared) return false;
+    if (mode !== 'avplay') return true;
+    const state = window.webapis.avplay.getState();
+    return state === 'PLAYING' || (kind === 'text' && state === 'PAUSED');
+  }
+
+  function switchEngineTrack(kind, index) {
+    if (mode === 'avplay') {
+      window.webapis.avplay.setSelectTrack(kind === 'audio' ? 'AUDIO' : 'TEXT', index);
+      return;
+    }
+    const list = kind === 'audio' ? videoEl.audioTracks : videoEl.textTracks;
+    tracks[kind].forEach((t) => {
+      if (kind === 'audio') {
+        list[t.index].enabled = t.index === index;
+        return;
+      }
+      const track = list[t.index];
+      track.oncuechange = null;
+      track.mode = t.index === index ? 'hidden' : 'disabled'; // hidden still reports its cues
+      if (t.index !== index) return;
+      track.oncuechange = () => {
+        const cues = Array.prototype.map.call(track.activeCues || [], (cue) => cue.text);
+        showSubtitle(subtitleText(cues.join('\n')), Infinity);
+      };
+    });
+  }
+
+  function applyPendingTracks() {
+    pendingTracks = pendingTracks.filter((kind) => {
+      if (!canSwitch(kind)) return true;
+      const choice = trackChoices[kind];
+      const track =
+        (choice && findChoice(tracks[kind], choice)) || (kind === 'audio' ? tracks.audio[0] : null);
+      if (!track) return false;
+      try {
+        switchEngineTrack(kind, track.index);
+        selected[kind] = track.index;
+        diagnostics.log(`${kind}-track`, track.label);
+      } catch (e) {
+        diagnostics.log(`${kind}-track-refused`, e);
+        delete trackChoices[kind];
+        if (choice && onTrackRefused) onTrackRefused(kind);
+      }
+      emitTracks();
+      return false;
+    });
+  }
+
+  /** kind is 'audio' or 'text'. An index of null turns the subtitles off. */
+  function selectTrack(kind, index) {
+    const track = tracks[kind].find((t) => t.index === index);
+    if (track) {
+      trackChoices[kind] = { index, language: track.language };
+      addPending(kind);
+      applyPendingTracks();
+      return;
+    }
+    if (kind !== 'text') return;
+    // The engine may go on sending them, but nothing shows
+    delete trackChoices.text;
+    pendingTracks = pendingTracks.filter((k) => k !== 'text');
+    selected.text = null;
+    showSubtitle('');
+    emitTracks();
+  }
+
+  /** Part of the clock that runs while a stream is open */
+  function updateTracks() {
+    if (!prepared || seeking || suspended) return;
+    readTracks();
+    if (pendingTracks.length) applyPendingTracks();
+    if (subtitleUntil && lastKnownTime >= subtitleUntil) showSubtitle('');
+  }
 
   function clearTimer() {
     if (timeTimer) {
@@ -221,6 +378,7 @@ export function createPlayerController({
           }
           acceptEngineTime(videoEl.currentTime);
         }
+        updateTracks();
       } catch (_) {
         /* ignore */
       }
@@ -268,6 +426,7 @@ export function createPlayerController({
   }
 
   function armSeekLock(target) {
+    if (subtitleUntil) showSubtitle('');
     seekTargetSec = target;
     lastKnownTime = target;
     seekLockUntil = Date.now() + SEEK_LOCK_MS;
@@ -388,6 +547,9 @@ export function createPlayerController({
       } else if (suspended) {
         suspended = false;
         window.webapis.avplay.restore();
+        ['audio', 'text'].forEach((kind) => {
+          if (trackChoices[kind]) addPending(kind);
+        });
         if (!isLive) {
           // Same as opening it at a saved place: keep that until the engine is back there
           resuming = true;
@@ -509,6 +671,7 @@ export function createPlayerController({
     seeking = false;
     suspended = false;
     resuming = !live && startAt > 5;
+    resetTracks();
     seekLockUntil = 0;
     seekStickyUntil = 0;
     lastKnownTime = !live && startAt > 0 ? startAt : 0;
@@ -553,6 +716,11 @@ export function createPlayerController({
           const d = readDuration();
           if (d > 0) lastKnownDuration = d;
           acceptEngineTime(sec);
+        },
+        onsubtitlechange: (durationMs, text, type) => {
+          // Type 1 is a picture, which comes as raw data
+          if (!ownsEngine(id) || seeking || selected.text == null || String(type) === '1') return;
+          showSubtitle(subtitleText(text), Number(durationMs) / 1000);
         },
       });
 
@@ -709,6 +877,7 @@ export function createPlayerController({
     togglePlay,
     seekTo,
     seekBy,
+    selectTrack,
     close,
     applyDisplay,
     getCurrentTime,
