@@ -17,6 +17,8 @@ function authError(message) {
  */
 const LOGIN_TIMEOUT_MS = 20 * 1000;
 const LIST_TIMEOUT_MS = 60 * 1000;
+/** The guide is an extra: a slow answer must not hold up the next channel's */
+const GUIDE_TIMEOUT_MS = 10 * 1000;
 
 /**
  * GET that gives up when nothing arrives for `timeoutMs`. Not fetch: Chromium 63 cannot
@@ -120,7 +122,8 @@ export function createXtreamClient(session) {
   const base = normalizeServerUrl(server);
 
   const open = new Set();
-  const api = (params) => request(server, username, password, params, LIST_TIMEOUT_MS, open);
+  const api = (params, timeoutMs = LIST_TIMEOUT_MS) =>
+    request(server, username, password, params, timeoutMs, open);
 
   return {
     server: base,
@@ -139,7 +142,10 @@ export function createXtreamClient(session) {
           : {}),
       }),
     getShortEpg: (streamId, limit = 4) =>
-      api({ action: 'get_short_epg', stream_id: String(streamId), limit: String(limit) }),
+      api(
+        { action: 'get_short_epg', stream_id: String(streamId), limit: String(limit) },
+        GUIDE_TIMEOUT_MS
+      ),
 
     getVodCategories: () => api({ action: 'get_vod_categories' }),
     getVodStreams: (categoryId) =>
