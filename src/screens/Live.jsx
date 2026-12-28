@@ -8,6 +8,7 @@ import { ensureFocus } from '../navigation/focus';
 import { useCatalog, emptyMessage, formatRefreshTime } from '../catalog/CatalogContext';
 import { IconButton } from '../components/Icons';
 import ScreenHeader from '../components/ScreenHeader';
+import ChannelGuide from '../components/ChannelGuide';
 
 const BATCH = 36;
 
@@ -20,6 +21,7 @@ export default function Live({ client, onBack, onPlay }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const gridRef = useRef(null);
+  const guideRef = useRef(null);
 
   const categories = catalog.live.categories || [];
   const refreshing = catalog.sectionRefreshing.live;
@@ -132,11 +134,11 @@ export default function Live({ client, onBack, onPlay }) {
         subtitle={`${streams.length} channels · Updated ${formatRefreshTime(catalog.live.lastRefresh)}`}
         onBack={onBack}
         actions={
-          <IconButton
-            icon="refresh"
-            label="Refresh"
-            onClick={handleRefresh}
-          />
+          <>
+            {/* The key clears it when another category is chosen */}
+            <ChannelGuide key={categoryId} ref={guideRef} client={client} />
+            <IconButton icon="refresh" label="Refresh" onClick={handleRefresh} />
+          </>
         }
       />
 
@@ -170,6 +172,7 @@ export default function Live({ client, onBack, onPlay }) {
                   image={s.stream_icon}
                   onClick={() => playChannel(s)}
                   onFocus={() => {
+                    if (guideRef.current) guideRef.current.show(s);
                     if (i >= visible.length - 14) loadMore();
                   }}
                 />
