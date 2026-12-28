@@ -144,16 +144,21 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
     [playlist, resumeTick] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  function playEpisode(index, startAt = 0) {
-    const item = playlist[index];
-    if (!item) return;
-    pickedRef.current = null;
-    onPlay({
-      ...item,
-      playlist,
-      playlistIndex: index,
-      startAt: startAt || 0,
+  /**
+   * Plays on from this episode into the next seasons. Season 0 holds specials, which are
+   * neither before the first season nor after the last.
+   */
+  function playFrom(season, index, startAt) {
+    const seasons =
+      Number(season) === 0 ? [season] : seasonKeys.filter((k) => Number(k) !== 0);
+    const list = [];
+    let start = 0;
+    seasons.forEach((k) => {
+      if (String(k) === String(season)) start = list.length + index;
+      list.push(...buildPlaylist(info.episodes[k], k, series, client));
     });
+    pickedRef.current = null;
+    onPlay({ ...list[start], playlist: list, playlistIndex: start, startAt });
   }
 
   function continuePlaying() {
@@ -162,20 +167,12 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
     // Found by its id, because the server may have moved it to another season since
     const isSaved = (ep) => String(ep.id) === String(cont.id);
     const season = seasonKeys.find((k) => info.episodes[k].some(isSaved));
-    const list = season ? buildPlaylist(info.episodes[season], season, series, client) : [];
-    const index = list.findIndex(isSaved);
-    if (index < 0) {
+    if (season == null) {
       toast('Could not find saved episode', 'error');
       return;
     }
     if (String(seasonKey) !== season) setSeasonKey(season);
-    pickedRef.current = null;
-    onPlay({
-      ...list[index],
-      playlist: list,
-      playlistIndex: index,
-      startAt: cont.position || 0,
-    });
+    playFrom(season, info.episodes[season].findIndex(isSaved), cont.position || 0);
   }
 
   const canContinue = !!continueCp;
@@ -259,7 +256,7 @@ export default function SeriesDetail({ client, series, onBack, onPlay, resumeTic
                 watched={progress[index].watched}
                 listRef={listRef}
                 playFirst={!canContinue && index === 0}
-                onClick={() => playEpisode(index, 0)}
+                onClick={() => playFrom(seasonKey, index, 0)}
               />
             ))}
             {!episodes.length ? <div className="empty">No episodes</div> : null}

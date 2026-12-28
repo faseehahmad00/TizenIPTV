@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPlayerController } from '../player/avplay';
-import { bindRemoteKeys, KEY, ensureFocus, focusSelector } from '../navigation/focus';
+import { bindRemoteKeys, KEY, ensureFocus, focusSelector, moveFocus } from '../navigation/focus';
 import { saveCheckpoint, finishWatching, isNearlyFinished, registerWatching } from '../storage/checkpoints';
 import {
   EMPTY_DIAGNOSTICS,
@@ -10,6 +10,7 @@ import {
 } from '../player/diagnostics';
 import { storageKey } from '../storage/keys';
 import { Icon } from './Icons';
+import NextEpisodeCard from './NextEpisodeCard';
 import './Player.css';
 
 const RETRY_DELAYS_MS = [10000, 20000, 3000];
@@ -17,6 +18,13 @@ const RETRY_DELAYS_MS = [10000, 20000, 3000];
 const STABLE_MS = 60 * 1000;
 /** Save often — 2 min alone is too sparse if pause hooks miss */
 const CHECKPOINT_INTERVAL_MS = 30 * 1000;
+
+/** The next episode is announced this long before the end */
+const NEXT_CARD_SEC = 15;
+/** Time to answer when an episode ended without that, such as when its length is not known */
+const NEXT_AFTER_END_SEC = 10;
+/** Shorter videos would show it for much of their time */
+const NEXT_MIN_LENGTH_SEC = 60;
 
 const DIAGNOSTICS_KEY = storageKey('debug_playback');
 
@@ -154,6 +162,8 @@ export default function Player({
 
   const exitPlayerRef = useRef(exitPlayer);
   exitPlayerRef.current = exitPlayer;
+  /** The episode is over and the next one is counted down */
+  const endedRef = useRef(false);
   const persistProgressRef = useRef(persistProgress);
   persistProgressRef.current = persistProgress;
   const openedAtRef = useRef(0);
@@ -171,6 +181,47 @@ export default function Player({
   const hasPrevCh = channelList && channelIndex > 0;
   const hasNextCh = channelList && channelIndex >= 0 && channelIndex < channelList.length - 1;
   const urlList = item.urlList && item.urlList.length ? item.urlList : [item.url];
+
+  /** Cancelled for the episode that is playing: at its end the player closes */
+  const [nextCancelled, setNextCancelled] = useState(false);
+  /** Seconds left before the next episode once this one has ended, null while it plays */
+  const [endCountdown, setEndCountdown] = useState(null);
+  const ended = endCountdown != null;
+  endedRef.current = ended;
+  const remaining = duration - current;
+  const nearEnd =
+    progressedRef.current &&
+    !dragging &&
+    duration >= NEXT_MIN_LENGTH_SEC &&
+    remaining <= NEXT_CARD_SEC &&
+    remaining >= -2;
+  const nextCardOpen = !!hasNextEp && !nextCancelled && (ended || nearEnd);
+  const nextCardRef = useRef(null);
+  const nextCardOpenRef = useRef(false);
+  nextCardOpenRef.current = nextCardOpen;
+  const nextCancelledRef = useRef(false);
+  nextCancelledRef.current = nextCancelled;
+
+  const playNextRef = useRef(null);
+  playNextRef.current = () => {
+    markFinished(item);
+    // Nothing of this episode's end may show for the next one
+    progressedRef.current = false;
+    setEndCountdown(null);
+    onSwitchEpisode(playlist[playlistIndex + 1], playlistIndex + 1, playlist);
+  };
+
+  const cancelNextRef = useRef(null);
+  cancelNextRef.current = () => {
+    if (ended) {
+      exitPlayer();
+      return;
+    }
+    setNextCancelled(true);
+    setTimeout(() => {
+      if (controlsVisibleRef.current) ensureFocus();
+    }, 0);
+  };
 
   const bumpControls = useCallback(() => {
     controlsVisibleRef.current = true;
@@ -202,6 +253,10 @@ export default function Player({
   const tryAgainRef = useRef(null);
 
   const togglePlay = useCallback(() => {
+    if (endedRef.current) {
+      playNextRef.current();
+      return;
+    }
     if (tryAgainRef.current) {
       tryAgainRef.current();
       return;
@@ -278,6 +333,8 @@ export default function Player({
     let cancelled = false;
     let retrying = false;
     let retriesUsed = 0;
+    setNextCancelled(false);
+    setEndCountdown(null);
     finishedRef.current = null;
     progressedRef.current = false;
     let playedSec = 0;
@@ -361,11 +418,9 @@ export default function Player({
             /* ignore */
           }
         }
-        if (hasNextEp && onSwitchEpisode) {
-          onSwitchEpisode(playlist[playlistIndex + 1], playlistIndex + 1, playlist);
-          return;
-        }
-        exitPlayerRef.current();
+        if (!hasNextEp || !onSwitchEpisode || nextCancelledRef.current) exitPlayerRef.current();
+        else if (nextCardOpenRef.current) playNextRef.current();
+        else setEndCountdown(NEXT_AFTER_END_SEC);
       },
       onDiagnostics: (next) => {
         if (!cancelled) setDiagnostics(next);
@@ -545,10 +600,16 @@ export default function Player({
     const unbind = bindRemoteKeys({
       root: () => rootRef.current,
       onBack: () => {
-        exitPlayerRef.current();
+        if (nextCardOpenRef.current) cancelNextRef.current();
+        else exitPlayerRef.current();
       },
       onArrow: (dir) => {
         const wasHidden = !controlsVisibleRef.current;
+        if (nextCardOpenRef.current && (endedRef.current || (wasHidden && dir !== 'up'))) {
+          // The card has the keys. Up brings the controls while the episode still plays
+          moveFocus(dir, nextCardRef.current);
+          return true;
+        }
         bumpControls();
         if (wasHidden) {
           // First press only brings the controls back
@@ -567,6 +628,10 @@ export default function Player({
       },
       onEnter: () => {
         const wasHidden = !controlsVisibleRef.current;
+        if (nextCardOpenRef.current && nextCardRef.current.contains(document.activeElement)) {
+          document.activeElement.click();
+          return;
+        }
         bumpControls();
         if (wasHidden) focusPlay();
         const el = wasHidden ? null : document.activeElement;
@@ -590,7 +655,8 @@ export default function Player({
         togglePlay();
       },
       onMedia: (code) => {
-        bumpControls();
+        if (!endedRef.current) bumpControls();
+        else if (code === KEY.PAUSE || code === KEY.FF || code === KEY.REW) return;
         if (code === KEY.YELLOW) {
           toggleDiagnostics();
         } else if (code === KEY.CH_UP || code === KEY.CH_DOWN) {
@@ -637,6 +703,23 @@ export default function Player({
       }
     };
   }, [item.url, item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (endCountdown == null) return undefined;
+    if (endCountdown <= 0) {
+      playNextRef.current();
+      return undefined;
+    }
+    const t = setTimeout(() => setEndCountdown(endCountdown - 1), 1000);
+    return () => clearTimeout(t);
+  }, [endCountdown]);
+
+  // The highlight goes to the card, but not away from controls that are in use
+  useEffect(() => {
+    if (nextCardOpen && (ended || !controlsVisible)) {
+      focusSelector('[data-next-play="true"]', nextCardRef.current);
+    }
+  }, [nextCardOpen, ended, controlsVisible]);
 
   // Home, another app or power off: the TV may never come back to this page
   useEffect(() => {
@@ -685,6 +768,10 @@ export default function Player({
 
   function switchEpisode(delta) {
     if (!playlist || !onSwitchEpisode) return;
+    if (delta > 0 && nextCardOpen) {
+      playNextRef.current();
+      return;
+    }
     const next = playlistIndex + delta;
     if (next < 0 || next >= playlist.length) return;
     persistProgress(true);
@@ -736,7 +823,17 @@ export default function Player({
         </div>
       ) : null}
 
-      <div className={`player-ui ${controlsVisible ? 'is-visible' : 'is-hidden'}`}>
+      {nextCardOpen ? (
+        <NextEpisodeCard
+          cardRef={nextCardRef}
+          episode={playlist[playlistIndex + 1]}
+          seconds={ended ? endCountdown : Math.max(0, Math.ceil(remaining))}
+          onPlay={() => playNextRef.current()}
+          onCancel={() => cancelNextRef.current()}
+        />
+      ) : null}
+
+      <div className={`player-ui ${controlsVisible && !ended ? 'is-visible' : 'is-hidden'}`}>
         <div className="player-top">
           <div className="player-top-left">
             <button

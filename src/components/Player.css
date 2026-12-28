@@ -352,3 +352,46 @@ body.avplay-active .screen {
   font-family: monospace;
   white-space: pre-wrap;
 }
+
+/* Above the seek bar, so both can be seen together */
+.next-episode {
+  position: absolute;
+  right: 48px;
+  bottom: 230px;
+  z-index: 225;
+  width: 560px;
+  padding: 24px 28px;
+  border: 1px solid var(--player-control-border);
+  border-radius: 14px;
+  background: var(--player-panel-bg);
+}
+
+.next-episode-count {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.next-episode-title {
+  margin-top: 8px;
+  color: var(--on-media-muted);
+  font-size: 22px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.next-episode-actions {
+  display: flex;
+  margin-top: 20px;
+}
+
+.next-episode-actions .player-chip {
+  flex: 1;
+  margin-right: 16px;
+}
+
+.next-episode-actions .player-chip:last-child {
+  margin-right: 0;
+}
