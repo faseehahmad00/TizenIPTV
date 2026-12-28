@@ -63,10 +63,90 @@
 }
 
 .episode-list .episode-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 24px 10px 10px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.episode-thumb {
+  position: relative;
+  flex-shrink: 0;
+  width: 192px;
+  height: 108px;
+  margin-right: 24px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--thumb-bg);
+}
+
+.episode-thumb img {
+  position: relative; /* over the number, which shows while there is no picture */
   display: block;
   width: 100%;
-  margin-bottom: 12px;
-  text-align: left;
+  height: 100%;
+  object-fit: cover;
+}
+
+.episode-thumb-number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  line-height: 108px;
+  text-align: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--on-media-muted);
+}
+
+.episode-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.episode-title {
+  font-size: 26px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.episode-meta {
+  margin-top: 6px;
+  font-size: 20px;
+  color: var(--text-muted);
+}
+
+.episode-progress {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.episode-progress div {
+  height: 100%;
+  background: var(--accent);
+}
+
+.episode-watched {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  margin-left: 24px;
+  font-size: 20px;
+  color: var(--text-muted);
+}
+
+.episode-watched .ui-icon {
+  margin-right: 8px;
 }
 
 .detail-poster {

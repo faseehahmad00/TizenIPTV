@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { createPlayerController } from '../player/avplay';
 import { bindRemoteKeys, KEY, ensureFocus, focusSelector } from '../navigation/focus';
-import { saveCheckpoint, removeCheckpoint, isNearlyFinished, registerWatching } from '../storage/checkpoints';
+import { saveCheckpoint, finishWatching, isNearlyFinished, registerWatching } from '../storage/checkpoints';
 import {
   EMPTY_DIAGNOSTICS,
   detectUrlKind,
@@ -80,10 +80,18 @@ export default function Player({
   const currentRef = useRef(startPosition || 0);
   const durationUiRef = useRef(0);
 
+  /** Id of a title that was played to the end: closing it must not save a place in it again */
+  const finishedRef = useRef(null);
+  const markFinished = useCallback((it) => {
+    finishedRef.current = it.id;
+    finishWatching(it);
+  }, []);
+
   const persistProgress = useCallback((force = false, target = null) => {
     try {
       const it = target || itemRef.current;
       if (!it || it.live || it.type === 'live') return;
+      if (finishedRef.current === it.id) return;
       if (!it.type || it.id == null || it.id === '') return;
 
       const p = playerRef.current;
@@ -226,6 +234,7 @@ export default function Player({
       const target = Math.max(0, d > 0 ? Math.min(sec, d - 1) : sec);
       resumeAtRef.current = target;
       currentRef.current = target;
+      finishedRef.current = null;
       setCurrent(target);
       if (d > 0) setPct(Math.min(100, (target / d) * 100));
       p.seekTo(target);
@@ -269,6 +278,7 @@ export default function Player({
     let cancelled = false;
     let retrying = false;
     let retriesUsed = 0;
+    finishedRef.current = null;
     progressedRef.current = false;
     let playedSec = 0;
     let lastSec = 0;
@@ -341,8 +351,9 @@ export default function Player({
           return;
         }
 
-        if (it && !it.live && isNearlyFinished(t, d)) {
-          removeCheckpoint(it.type, it.id, it.extra || '');
+        // Some streams never tell their length: then the end itself is all there is to go by
+        if (it && !it.live && (d <= 0 || t >= d - 5 || isNearlyFinished(t, d))) {
+          markFinished(it);
         } else if (it && !it.live) {
           try {
             persistProgressRef.current(true);

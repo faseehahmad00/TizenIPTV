@@ -1,4 +1,5 @@
 import { playlistKey } from './session';
+import { markWatched } from './watched';
 
 const MAX_ITEMS = 40;
 const MIN_POSITION_SEC = 5;
@@ -138,7 +139,7 @@ export function saveCheckpoint(data) {
   const duration = normalizeDuration(position, data.duration);
 
   if (isNearlyFinished(position, duration)) {
-    removeCheckpoint(data.type, data.id, data.extra || '');
+    finishWatching(data);
     return false;
   }
 
@@ -166,6 +167,12 @@ export function removeCheckpoint(type, id, extra = '') {
   const all = { ...readStore() };
   delete all[checkpointKey(type, id, extra)];
   writeStore(all);
+}
+
+/** Played to the end: nothing to continue, and an episode gets its watched mark */
+export function finishWatching({ type, id, extra }) {
+  removeCheckpoint(type, id, extra || '');
+  if (type === 'episode') markWatched(id);
 }
 
 export function clearAllCheckpoints() {
