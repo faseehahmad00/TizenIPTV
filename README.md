@@ -7,6 +7,7 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 ## Features
 
 - **Live TV** by category, with channel switching from the player
+- **Now and next** for the highlighted channel, if your provider sends a program guide
 - **Movies and series** with detail pages, seasons and episodes
 - **Continue watching**, which resumes movies and episodes where you stopped
 - **Quick start**: Home opens at once from the lists saved on the TV, which are refreshed in the background
@@ -126,6 +127,7 @@ src/
   api/          Xtream Codes API client
   catalog/      Channel, movie and series lists, and the copy saved on the TV
   components/   Player, posters, dialogs and other shared parts
+  guide/        Program guide: what is on now and next
   navigation/   Remote key handling and focus movement
   player/       AVPlay controller with HTML5 fallback
   screens/      Home, Live, Movies, Series, Search, Favorites, Settings
