@@ -63,7 +63,9 @@ export default function Series({ onBack, onOpenSeries }) {
         if (!cancelled) setList(data);
       } catch (e) {
         if (!cancelled) {
-          setError(e.message || 'Failed to load series');
+          setError(
+            `Could not load this category: ${e.message || 'unknown error'}. Choose Refresh to try again.`
+          );
           setList([]);
         }
       } finally {

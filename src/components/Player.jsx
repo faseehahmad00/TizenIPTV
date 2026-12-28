@@ -420,7 +420,8 @@ export default function Player({
         // Early ones can be bogus (common with some Xtream/AVPlay streams), and a channel has no end
         if (it?.live || (aliveMs < 20000 && !isNearlyFinished(t, d))) {
           persistProgressRef.current(true);
-          checkStopped();
+          // If the TV counts no time for a channel, nothing shows whether an early one is bogus
+          if (!it?.live || playedSec > 0 || aliveMs >= 20000) checkStopped();
           return;
         }
 

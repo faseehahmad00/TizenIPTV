@@ -63,7 +63,9 @@ export default function Live({ client, onBack, onPlay }) {
         if (!cancelled) setStreams(list);
       } catch (e) {
         if (!cancelled) {
-          setError(e.message || 'Failed to load channels');
+          setError(
+            `Could not load this category: ${e.message || 'unknown error'}. Choose Refresh to try again.`
+          );
           setStreams([]);
         }
       } finally {
