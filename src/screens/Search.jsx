@@ -5,16 +5,15 @@ import { focusDefault, focusSelector } from '../navigation/focus';
 import { getCheckpoint } from '../storage/checkpoints';
 import { useCatalog } from '../catalog/CatalogContext';
 import ScreenHeader from '../components/ScreenHeader';
+import { playlistKey } from '../storage/session';
 
-import { storageKey, removeStorageKey } from '../storage/keys';
-
-const RECENT_KEY = storageKey('search_recent');
+const recentKey = () => playlistKey('search_recent');
 /** Only commit a recent entry after typing has fully stopped */
 const RECENT_COMMIT_MS = 1400;
 
 function getRecent() {
   try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return JSON.parse(localStorage.getItem(recentKey()) || '[]');
   } catch {
     return [];
   }
@@ -32,11 +31,11 @@ function pushRecent(q) {
     return true;
   });
   list.unshift(normalized);
-  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 10)));
+  localStorage.setItem(recentKey(), JSON.stringify(list.slice(0, 10)));
 }
 
 function clearRecent() {
-  removeStorageKey('search_recent');
+  localStorage.removeItem(recentKey());
 }
 
 export default function Search({ client, onBack, onPlay, onOpenSeries }) {

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { clearAllUserData } from '../storage/session';
+import { getPlaylists, removePlaylist } from '../storage/session';
 import { focusFirst } from '../navigation/focus';
 import { toast } from '../components/Toast';
 import ScreenHeader from '../components/ScreenHeader';
@@ -11,6 +11,8 @@ export default function Settings({
   onBack,
   onOpenThemes,
   onEditLogin,
+  onAddPlaylist,
+  onSwitchPlaylist,
   onPlaybackTest,
   onLogout,
 }) {
@@ -19,6 +21,8 @@ export default function Settings({
   }, []);
 
   const info = session?.userInfo || {};
+  const playlists = getPlaylists();
+  const several = playlists.length > 1;
 
   return (
     <div className="screen settings-screen">
@@ -60,7 +64,44 @@ export default function Settings({
         </section>
 
         <section className="settings-section">
-          <h2>Account</h2>
+          <h2>Playlists</h2>
+          {playlists.map((p) => {
+            const active = p.id === session.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`btn focusable settings-playlist ${active ? 'active' : ''}`}
+                data-focusable="true"
+                data-focus-key={`settings-playlist-${p.id}`}
+                onClick={() => {
+                  if (active) toast(`${p.playlistName} is already in use`);
+                  else onSwitchPlaylist(p.id);
+                }}
+              >
+                <span className="settings-playlist-name">{p.playlistName}</span>
+                <span className="settings-playlist-state">{active ? 'In use' : 'Switch to this'}</span>
+              </button>
+            );
+          })}
+          <div className="settings-actions" data-focus-row>
+            <button
+              type="button"
+              className="btn focusable"
+              data-focusable="true"
+              data-focus-key="settings-add-playlist"
+              onClick={onAddPlaylist}
+            >
+              Add playlist
+            </button>
+          </div>
+          <p className="settings-note">
+            Each playlist has its own login, favorites, watch progress and recent searches.
+          </p>
+        </section>
+
+        <section className="settings-section">
+          <h2>{several ? `Account of ${session.playlistName}` : 'Account'}</h2>
           <div className="settings-account">
             <div>
               <strong>Server:</strong> {session.server}
@@ -97,17 +138,19 @@ export default function Settings({
               className="btn danger focusable"
               data-focusable="true"
               onClick={() => {
-                clearAllUserData();
-                toast('Logged out', 'success');
-                onLogout();
+                const next = removePlaylist(session.id);
+                toast(next ? `Removed. Now using ${next.playlistName}` : 'Logged out', 'success');
+                onLogout(next);
               }}
             >
-              Logout &amp; clear account data
+              {several ? 'Remove this playlist' : 'Logout & clear account data'}
             </button>
           </div>
           <p className="settings-note">
-            Edit login keeps your favorites and watch progress. Logout removes them, along with
-            the saved login, from this TV.
+            Edit login keeps your favorites and watch progress.{' '}
+            {several
+              ? 'Removing a playlist deletes its login, favorites and watch progress from this TV. The others stay.'
+              : 'Logout removes them, along with the saved login, from this TV.'}
           </p>
         </section>
       </div>

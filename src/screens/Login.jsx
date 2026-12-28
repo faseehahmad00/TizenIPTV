@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { authenticate } from '../api/xtream';
-import { normalizeServerUrl, saveSession } from '../storage/session';
+import { findSameLogin, normalizeServerUrl, saveSession } from '../storage/session';
 import { toast } from '../components/Toast';
 import { bindRemoteKeys, focusFirst, moveFocus } from '../navigation/focus';
 import './Login.css';
 
 /**
- * Sign-in form. With `editing`, it changes the saved login instead: nothing is
- * saved until the new details have signed in, so a typo cannot lose the old login.
+ * Sign-in form. With an `initial.id` it changes that saved playlist: nothing is saved until
+ * the new details have signed in, so a typo cannot lose the old login. Without one it adds a
+ * playlist. `editing` and `adding` open it as a page to go back from.
  * `initial.problem` is why the saved login was refused. A problem stays on the form until
  * the next try: a toast alone is gone before everyone has read it.
  */
-export default function Login({ initial, editing = false, onSuccess, onBack }) {
+export default function Login({ initial, editing = false, adding = false, onSuccess, onBack }) {
   const [playlistName, setPlaylistName] = useState(initial?.playlistName || '');
   const [server, setServer] = useState(initial?.server || '');
   const [username, setUsername] = useState(initial?.username || '');
@@ -90,14 +91,20 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
       setProblem('Please fill in all fields');
       return;
     }
+    const normalized = normalizeServerUrl(server);
+    const same = findSameLogin({ id: initial?.id, server: normalized, username: username.trim() });
+    if (same) {
+      setProblem(`This login is already saved as ${same.playlistName}`);
+      return;
+    }
     setProblem('');
     setLoading(true);
     try {
-      const normalized = normalizeServerUrl(server);
       const data = await authenticate(normalized, username.trim(), password);
       // Left with Back or Cancel while connecting: nothing changes
       if (!openRef.current) return;
-      const session = {
+      const session = saveSession({
+        id: initial?.id,
         playlistName: playlistName.trim(),
         server: normalized,
         username: username.trim(),
@@ -105,9 +112,8 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
         userInfo: data.user_info || {},
         serverInfo: data.server_info || {},
         savedAt: Date.now(),
-      };
-      saveSession(session);
-      toast(editing ? 'Login updated' : 'Logged in successfully', 'success');
+      });
+      toast(editing ? 'Login updated' : adding ? 'Playlist added' : 'Logged in successfully', 'success');
       onSuccess(session);
     } catch (err) {
       if (!openRef.current) return;
@@ -121,12 +127,14 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
   return (
     <div className="screen login-screen">
       <form className="login-card" onSubmit={handleSubmit}>
-        <h1>{editing ? 'Edit login' : 'HomeTV'}</h1>
+        <h1>{editing ? 'Edit login' : adding ? 'Add playlist' : 'HomeTV'}</h1>
         <p className={`subtitle ${problem ? 'login-problem' : ''}`}>
           {problem ||
             (editing
               ? 'Your favorites and watch progress are kept'
-              : 'Sign in with your Xtream Codes playlist')}
+              : adding
+                ? 'It gets its own favorites and watch progress'
+                : 'Sign in with your Xtream Codes playlist')}
         </p>
 
         <div className="field">
@@ -193,9 +201,9 @@ export default function Login({ initial, editing = false, onSuccess, onBack }) {
           className="btn primary focusable login-submit"
           data-focusable="true"
         >
-          {loading ? 'Connecting…' : editing ? 'Save changes' : 'Login'}
+          {loading ? 'Connecting…' : editing ? 'Save changes' : adding ? 'Add playlist' : 'Login'}
         </button>
-        {editing ? (
+        {editing || adding ? (
           <button
             type="button"
             className="btn focusable login-cancel"

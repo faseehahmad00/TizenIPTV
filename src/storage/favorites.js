@@ -1,10 +1,10 @@
-import { storageKey } from './keys';
+import { playlistKey } from './session';
 
-const KEY = storageKey('favorites');
+const favoritesKey = () => playlistKey('favorites');
 
 export function getFavorites() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '[]');
+    return JSON.parse(localStorage.getItem(favoritesKey()) || '[]');
   } catch {
     return [];
   }
@@ -24,7 +24,7 @@ export function toggleFavorite(item) {
   } else {
     list.unshift({ ...item, addedAt: Date.now() });
   }
-  localStorage.setItem(KEY, JSON.stringify(list));
+  localStorage.setItem(favoritesKey(), JSON.stringify(list));
   return idx < 0;
 }
 
@@ -32,5 +32,5 @@ export function removeFavorite(type, id) {
   const list = getFavorites().filter(
     (f) => !(f.type === type && String(f.id) === String(id))
   );
-  localStorage.setItem(KEY, JSON.stringify(list));
+  localStorage.setItem(favoritesKey(), JSON.stringify(list));
 }

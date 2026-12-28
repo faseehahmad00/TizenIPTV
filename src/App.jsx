@@ -18,7 +18,7 @@ import Themes from './screens/Themes';
 import PlaybackTest from './screens/PlaybackTest';
 import ContinueWatching from './screens/ContinueWatching';
 import { authenticate, createXtreamClient } from './api/xtream';
-import { getSession } from './storage/session';
+import { getSession, setActivePlaylist } from './storage/session';
 import {
   bindRemoteKeys,
   captureFocus,
@@ -86,6 +86,7 @@ function AuthedApp({
   session,
   client,
   onSessionChange,
+  onSwitchPlaylist,
   onLogout,
   initialExitConfirm = false,
 }) {
@@ -174,7 +175,7 @@ function AuthedApp({
       onMedia: (code) => {
         const target = COLOR_KEY_SCREENS[code];
         // Not while loading, and never throw away a half-typed login
-        if (!target || loadingCatalog || screenRef.current === 'editLogin') return;
+        if (!target || loadingCatalog || /Login$/.test(screenRef.current)) return;
         if (screenRef.current !== target) jumpTo(target);
       },
     });
@@ -394,6 +395,8 @@ function AuthedApp({
           onBack={goBack}
           onOpenThemes={() => navigateTo('themes')}
           onEditLogin={() => navigateTo('editLogin')}
+          onAddPlaylist={() => navigateTo('addLogin')}
+          onSwitchPlaylist={onSwitchPlaylist}
           onPlaybackTest={() => navigateTo('playbackTest')}
           onLogout={onLogout}
         />
@@ -417,6 +420,10 @@ function AuthedApp({
             goBack();
           }}
         />
+      ))}
+
+      {page('addLogin', () => (
+        <Login adding onBack={goBack} onSuccess={onSessionChange} />
       ))}
 
       {playerItem ? (
@@ -570,8 +577,8 @@ export default function App() {
   // ToastHost is second here as well, so "Logged in" and "Logged out" survive the page change
   return (
     <>
-      {/* A changed login starts over with an empty catalog, so no old channels remain */}
-      <CatalogProvider key={JSON.stringify([server, username, password])} client={client} enabled>
+      {/* Another playlist or login starts over, so nothing of the old one remains on any page */}
+      <CatalogProvider key={JSON.stringify([session.id, server, username, password])} client={client} enabled>
         <AuthedApp
           session={session}
           client={client}
