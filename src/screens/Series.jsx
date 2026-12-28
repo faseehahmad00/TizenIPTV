@@ -21,6 +21,8 @@ export default function Series({ onBack, onOpenSeries }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const gridRef = useRef(null);
+  /** Category on screen */
+  const shownRef = useRef(null);
 
   const categories = catalog.series.categories || [];
   const refreshing = catalog.sectionRefreshing.series;
@@ -48,9 +50,13 @@ export default function Series({ onBack, onOpenSeries }) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // New lists for the category on screen replace it in place, without losing the highlight
+    if (shownRef.current !== categoryId) {
+      setLoading(true);
+      setVisibleCount(BATCH);
+    }
+    shownRef.current = categoryId;
     setError('');
-    setVisibleCount(BATCH);
     (async () => {
       try {
         const data = await catalog.loadCategory('series', categoryId);
@@ -70,7 +76,7 @@ export default function Series({ onBack, onOpenSeries }) {
     return () => {
       cancelled = true;
     };
-  }, [categoryId, catalog.series.lastRefresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [categoryId, catalog.series.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

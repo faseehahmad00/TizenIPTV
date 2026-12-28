@@ -18,7 +18,7 @@ import Themes from './screens/Themes';
 import PlaybackTest from './screens/PlaybackTest';
 import ContinueWatching from './screens/ContinueWatching';
 import { authenticate, createXtreamClient } from './api/xtream';
-import { getSession, setActivePlaylist } from './storage/session';
+import { getPlaylists, getSession, setActivePlaylist } from './storage/session';
 import {
   bindRemoteKeys,
   captureFocus,
@@ -30,6 +30,7 @@ import {
   restoreFocus,
 } from './navigation/focus';
 import { CatalogProvider, useCatalog } from './catalog/CatalogContext';
+import { hasSavedCatalog, removeSavedCatalog } from './catalog/savedCatalog';
 import { registerWatching } from './storage/checkpoints';
 
 let lastPageId = 0;
@@ -85,6 +86,7 @@ function exitApp() {
 function AuthedApp({
   session,
   client,
+  loginProblem,
   onSessionChange,
   onSwitchPlaylist,
   onLogout,
@@ -308,7 +310,15 @@ function AuthedApp({
   return (
     <>
       {page('home', () => (
-        <Home session={session} onNavigate={(name) => navigateTo(name)} />
+        <Home
+          session={session}
+          notice={
+            loginProblem
+              ? `${loginProblem}. Showing the saved lists. To try again, open Settings and choose Edit login.`
+              : catalog.staleReason && `${catalog.staleReason}. Showing the saved lists.`
+          }
+          onNavigate={(name) => navigateTo(name)}
+        />
       ))}
 
       {page('live', () => (
@@ -413,7 +423,7 @@ function AuthedApp({
       {page('editLogin', () => (
         <Login
           editing
-          initial={session}
+          initial={{ ...session, problem: loginProblem }}
           onBack={goBack}
           onSuccess={(s) => {
             onSessionChange(s);
@@ -452,6 +462,10 @@ function AuthedApp({
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [connectError, setConnectError] = useState('');
+  /** True when connectError is the server refusing the login */
+  const [refused, setRefused] = useState(false);
+  /** Why the server refused the login after the app had opened with the saved lists */
+  const [loginProblem, setLoginProblem] = useState('');
   const [session, setSession] = useState(null);
   /** Saved login that did not sign in at startup: shown in the form to correct or retry */
   const [failedLogin, setFailedLogin] = useState(null);
@@ -469,30 +483,57 @@ export default function App() {
   const connect = useCallback(async () => {
     const saved = getSession();
     setConnectError('');
+    setRefused(false);
+    setLoginProblem('');
     if (!saved) {
       setBooting(false);
       return;
     }
     setBooting(true);
+    // With saved lists the app opens at once, and signs in behind the first page
+    const openNow = await hasSavedCatalog(saved);
+    if (openNow) {
+      setSession(saved);
+      setBooting(false);
+    }
+    /** Not when the playlist was changed or its login edited since */
+    const isCurrent = (s) =>
+      !!s && ['id', 'server', 'username', 'password'].every((k) => s[k] === saved[k]);
     try {
       const data = await authenticate(saved.server, saved.username, saved.password);
-      setSession({
-        ...saved,
+      const info = {
         userInfo: data.user_info || saved.userInfo,
         serverInfo: data.server_info || saved.serverInfo,
-      });
+      };
+      if (openNow) setSession((s) => (isCurrent(s) ? { ...s, ...info } : s));
+      else setSession({ ...saved, ...info });
     } catch (e) {
-      if (e.isAuthError) {
+      const problem = `Could not sign in: ${e.message || 'unknown error'}`;
+      if (openNow) {
+        // Without a connection the refresh of the lists says so
+        if (e.isAuthError && isCurrent(getSession())) setLoginProblem(problem);
+      } else if (e.isAuthError && getPlaylists().length < 2) {
         // The server refused this login: show it in the form to correct, with the reason
-        setFailedLogin({ ...saved, problem: `Could not sign in: ${e.message || 'unknown error'}` });
+        setFailedLogin({ ...saved, problem });
       } else {
-        // Server or network problem: the saved login is still good
+        // Server or network problem, or there are other playlists to use instead
+        setRefused(!!e.isAuthError);
         setConnectError(e.message || 'Connection failed');
       }
     } finally {
-      setBooting(false);
+      // Otherwise it was set above, and another playlist may be starting by now
+      if (!openNow) setBooting(false);
     }
   }, []);
+
+  const openPlaylist = useCallback(
+    (id) => {
+      setActivePlaylist(id);
+      setSession(null);
+      connect();
+    },
+    [connect]
+  );
 
   useEffect(() => {
     connect();
@@ -547,6 +588,10 @@ export default function App() {
       <>
         <ConnectionError
           detail={connectError}
+          refused={refused}
+          name={getSession()?.playlistName}
+          others={getPlaylists().filter((p) => p.id !== getSession()?.id)}
+          onUse={openPlaylist}
           onRetry={connect}
           onEditLogin={() => setFailedLogin(getSession())}
         />
@@ -578,15 +623,22 @@ export default function App() {
   return (
     <>
       {/* Another playlist or login starts over, so nothing of the old one remains on any page */}
-      <CatalogProvider key={JSON.stringify([session.id, server, username, password])} client={client} enabled>
+      <CatalogProvider key={JSON.stringify([session.id, server, username, password])} client={client} playlist={session}>
         <AuthedApp
           session={session}
           client={client}
           initialExitConfirm={loginExitConfirm}
-          onSessionChange={setSession}
-          onLogout={() => {
+          loginProblem={loginProblem}
+          onSessionChange={(s) => {
+            setLoginProblem('');
+            setSession(s);
+          }}
+          onSwitchPlaylist={openPlaylist}
+          onLogout={(next) => {
+            removeSavedCatalog(session);
             setFailedLogin(null);
             setSession(null);
+            if (next) connect();
           }}
         />
       </CatalogProvider>

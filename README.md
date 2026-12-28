@@ -9,6 +9,8 @@ An IPTV player for Samsung Smart TVs (Tizen), built with **React** and **Vite**.
 - **Live TV** by category, with channel switching from the player
 - **Movies and series** with detail pages, seasons and episodes
 - **Continue watching**, which resumes movies and episodes where you stopped
+- **Quick start**: Home opens at once from the lists saved on the TV, which are refreshed in the background
+- **Several playlists**: save more than one login and switch between them in Settings; each has its own favorites and watch progress
 - **Search** across live channels, movies and series, with recent searches
 - **Favorites**
 - **Themes**: 10 color themes in Settings, each with a full-screen preview before you apply it
@@ -95,9 +97,9 @@ The script expects the extension's tools in `~/.tizen-extension-platform`.
 
 ## Your data
 
-- Your login, favorites and watch progress are saved only in the app's local storage on the TV. The app has no analytics and no server of its own.
-- The login is stored unencrypted. The Xtream Codes API also sends the username and password inside each request URL, so use an `https://` server address if your provider offers one.
-- **Settings → Logout & clear account data** removes everything the app saved.
+- Your logins, favorites, watch progress and a copy of your provider's lists are saved only in the app's storage on the TV. The app has no analytics and no server of its own.
+- Logins are stored unencrypted. The Xtream Codes API also sends the username and password inside each request URL, so use an `https://` server address if your provider offers one.
+- **Settings → Logout & clear account data** removes everything the app saved for that login. With several playlists, **Remove this playlist** does so for the one in use.
 
 ## Development
 
@@ -122,12 +124,12 @@ Every color is a variable in `src/styles/themes.css`. To add a theme, copy one o
 ```
 src/
   api/          Xtream Codes API client
-  catalog/      Shared movie and series catalog
+  catalog/      Channel, movie and series lists, and the copy saved on the TV
   components/   Player, posters, dialogs and other shared parts
   navigation/   Remote key handling and focus movement
   player/       AVPlay controller with HTML5 fallback
   screens/      Home, Live, Movies, Series, Search, Favorites, Settings
-  storage/      Session, favorites and watch progress
+  storage/      Playlists, favorites and watch progress
   styles/       Shared styles; every color is in themes.css
   theme/        Theme list and the saved choice
 scripts/        Build and TV install helpers

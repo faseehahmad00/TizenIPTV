@@ -21,6 +21,8 @@ export default function Movies({ onBack, onOpenMovie }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const gridRef = useRef(null);
+  /** Category on screen */
+  const shownRef = useRef(null);
 
   const categories = catalog.movies.categories || [];
   const refreshing = catalog.sectionRefreshing.movies;
@@ -49,9 +51,13 @@ export default function Movies({ onBack, onOpenMovie }) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // New lists for the category on screen replace it in place, without losing the highlight
+    if (shownRef.current !== categoryId) {
+      setLoading(true);
+      setVisibleCount(BATCH);
+    }
+    shownRef.current = categoryId;
     setError('');
-    setVisibleCount(BATCH);
     (async () => {
       try {
         const list = await catalog.loadCategory('movies', categoryId);
@@ -71,7 +77,7 @@ export default function Movies({ onBack, onOpenMovie }) {
     return () => {
       cancelled = true;
     };
-  }, [categoryId, catalog.movies.lastRefresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [categoryId, catalog.movies.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

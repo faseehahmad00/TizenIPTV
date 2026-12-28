@@ -1,7 +1,7 @@
 import { IconButton } from '../components/Icons';
 import './Home.css';
 
-export default function Home({ session, onNavigate }) {
+export default function Home({ session, notice = '', onNavigate }) {
   const expiry = session?.userInfo?.exp_date
     ? new Date(Number(session.userInfo.exp_date) * 1000).toLocaleDateString()
     : null;
@@ -16,6 +16,7 @@ export default function Home({ session, onNavigate }) {
             {session.username ? ` · ${session.username}` : ''}
             {expiry ? ` · Expires ${expiry}` : ''}
           </div>
+          {notice ? <div className="home-notice">{notice}</div> : null}
         </div>
         <div className="home-top-actions">
           <IconButton icon="search" label="Search" size={30} onClick={() => onNavigate('search')} />

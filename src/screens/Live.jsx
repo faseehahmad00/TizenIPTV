@@ -20,6 +20,8 @@ export default function Live({ client, onBack, onPlay }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const gridRef = useRef(null);
+  /** Category on screen */
+  const shownRef = useRef(null);
 
   const categories = catalog.live.categories || [];
   const refreshing = catalog.sectionRefreshing.live;
@@ -46,9 +48,13 @@ export default function Live({ client, onBack, onPlay }) {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // New lists for the category on screen replace it in place, without losing the highlight
+    if (shownRef.current !== categoryId) {
+      setLoading(true);
+      setVisibleCount(BATCH);
+    }
+    shownRef.current = categoryId;
     setError('');
-    setVisibleCount(BATCH);
     (async () => {
       try {
         const list = await catalog.loadCategory('live', categoryId);
@@ -68,7 +74,7 @@ export default function Live({ client, onBack, onPlay }) {
     return () => {
       cancelled = true;
     };
-  }, [categoryId, catalog.live.lastRefresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [categoryId, catalog.live.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = streams.slice(0, visibleCount);
   const hasMore = visibleCount < streams.length;
